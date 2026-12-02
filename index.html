@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>זמנים, תפילות וחברותות – כיתה ט'1 תשפ"ז</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-press {
+            transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .btn-press:active {
+            transform: scale(0.97);
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                color: black !important;
+                padding: 12mm !important;
+                box-shadow: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- התראת מערכת צפה -->
+    <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-80 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- מסך כניסה והרשאות -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border border-slate-100">
+            <div class="flex flex-col items-center text-center mb-8">
+                <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/30 mb-4">
+                    <svg class="w-11 h-11 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                        <circle cx="12" cy="7" r="1.5" fill="currentColor"></circle>
+                    </svg>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">כיתה ט'1 תשפ"ז</h1>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl mb-5">
+                <button type="button" id="role-tab-teacher" onclick="selectRoleTab('teacher')" class="py-2.5 px-3 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-xs">
+                    כניסת מחנך
+                </button>
+                <button type="button" id="role-tab-counselor" onclick="selectRoleTab('counselor')" class="py-2.5 px-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+                    מדריך / מנהל
+                </button>
+            </div>
+
+            <div id="staff-login-form" class="space-y-4">
+                <div>
+                    <label for="access-code" class="block text-sm font-bold text-slate-700 mb-1.5">קוד גישה</label>
+                    <input type="password" id="access-code" autocomplete="off" placeholder="הזן קוד גישה באנגלית..." onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-4 py-3.5 rounded-2xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none text-base font-medium transition-all text-center tracking-wider">
+                </div>
+                <div id="login-error" class="hidden text-sm font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-center">
+                    קוד גישה שגוי. נסה שנית.
+                </div>
+                <button type="button" onclick="handleLogin()" class="w-full py-3.5 px-5 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-base shadow-lg shadow-blue-700/25 btn-press">
+                    כניסה למערכת
+                </button>
+            </div>
+
+            <div class="relative my-6">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-slate-200"></div>
+                </div>
+                <div class="relative flex justify-center text-xs">
+                    <span class="px-3 bg-white text-slate-400 font-medium">או</span>
+                </div>
+            </div>
+
+            <button type="button" onclick="enterAsStudent()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base border border-slate-200/80 flex items-center justify-center gap-2 btn-press">
+                <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                </svg>
+                <span>כניסת תלמיד</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ממשק המערכת הראשי -->
+    <div id="main-app" class="hidden flex-1 flex flex-col">
+        <!-- סרגל עליון -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-xs shrink-0">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-xl font-extrabold text-slate-900 leading-tight">זמנים, תפילות וחברותות – כיתה ט'1 תשפ"ז</h1>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <span id="role-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">מחנך</span>
+                            <span id="sync-status" class="text-xs font-medium text-emerald-600 flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                                מסונכרן לכל המכשירים
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-access-settings" onclick="openAccessSettingsModal()" class="hidden px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5 border border-blue-200">
+                        <span>קודי גישה</span>
+                    </button>
+                    <button type="button" onclick="logout()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5">
+                        <span>יציאה</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- לשוניות ניווט -->
+            <div id="main-nav-tabs" class="max-w-7xl mx-auto px-3 sm:px-6 flex gap-1.5 overflow-x-auto pb-0 border-t border-slate-100">
+                <button type="button" id="nav-tab-daily" onclick="switchTab('daily')" class="tab-btn px-4 py-3 text-sm font-bold border-b-2 border-blue-700 text-blue-700 whitespace-nowrap transition-all">
+                    1. סימון יומי (א'–ה')
+                </button>
+                <button type="button" id="nav-tab-chavruta" onclick="switchTab('chavruta')" class="tab-btn px-4 py-3 text-sm font-bold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-all">
+                    2. חברותא ודבר תורה
+                </button>
+                <button type="button" id="nav-tab-summary" onclick="switchTab('summary')" class="tab-btn px-4 py-3 text-sm font-bold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-all">
+                    3. סיכומים, רצף והדפסה
+                </button>
+            </div>
+        </header>
+
+        <!-- תוכן ראשי -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
+
+            <!-- ================= לשונית 1: סימון יומי ================= -->
+            <section id="section-daily" class="space-y-4">
+                <!-- סרגל תאריך וחיפוש -->
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="changeDailyDate(-1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm btn-press" title="יום פעילות קודם">
+                            ◀ יום קודם
+                        </button>
+                        <div class="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-3 py-1.5">
+                            <input type="date" id="daily-date-picker" onchange="onDatePickerChange(this.value)" class="bg-transparent text-blue-950 font-bold text-sm outline-none cursor-pointer">
+                            <span id="daily-hebrew-day" class="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-blue-700 text-white">יום א'</span>
+                        </div>
+                        <button type="button" onclick="changeDailyDate(1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm btn-press" title="יום פעילות הבא">
+                            יום הבא ▶
+                        </button>
+                        <button type="button" onclick="goToTodayDaily()" class="px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs btn-press">
+                            היום
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="daily-week-range-badge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-2 rounded-xl">
+                            שבוע פעילות: א'–ה'
+                        </span>
+                        <input type="text" id="daily-search" oninput="renderDailyList()" placeholder="חיפוש תלמיד..." class="px-3.5 py-2 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm w-full sm:w-52">
+                    </div>
+                </div>
+
+                <!-- בורר אופן תצוגה (לפי שמות או לפי נושא מהיר) לצוות בלבד -->
+                <div id="daily-mode-bar" class="bg-white rounded-2xl p-3.5 shadow-xs border border-slate-200/80 flex flex-col gap-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
+                            <button type="button" id="btn-mode-students" onclick="setDailyViewMode('students')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-2xs transition-all">
+                                תצוגה לפי שמות
+                            </button>
+                            <button type="button" id="btn-mode-topic" onclick="setDailyViewMode('topic')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+                                סימון מהיר לפי נושא
+                            </button>
+                        </div>
+                        <span class="text-xs font-medium text-slate-500">ניתן לחזור לכל תאריך עבר ולתקן או למחוק סימון בלחיצה חוזרת</span>
+                    </div>
+
+                    <div id="topic-selector-bar" class="hidden flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                        <span class="text-xs font-bold text-slate-600 ml-1">בחר נושא לסימון מהיר:</span>
+                        <button type="button" onclick="selectDailyTopic('shacharit')" id="topic-pill-shacharit" class="topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white shadow-xs btn-press">1. תפילת שחרית</button>
+                        <button type="button" onclick="selectDailyTopic('phoneMorning')" id="topic-pill-phoneMorning" class="topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 btn-press">2. הפקדת טלפון בוקר</button>
+                        <button type="button" onclick="selectDailyTopic('lessons')" id="topic-pill-lessons" class="topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 btn-press">3. התנהגות והשתתפות בשיעורים</button>
+                        <button type="button" onclick="selectDailyTopic('mincha')" id="topic-pill-mincha" class="topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 btn-press">4. תפילת מנחה</button>
+                        <button type="button" onclick="selectDailyTopic('phoneNight')" id="topic-pill-phoneNight" class="topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 btn-press">5. הפקדת טלפון לילה</button>
+                        <button type="button" onclick="selectDailyTopic('dorm')" id="topic-pill-dorm" class="topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-50 text-indigo-800 hover:bg-indigo-100 btn-press">6. פנימייה (שבועי)</button>
+                        <button type="button" onclick="selectDailyTopic('friends')" id="topic-pill-friends" class="topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-teal-50 text-teal-800 hover:bg-teal-100 btn-press">7. בין אדם לחברה (שבועי)</button>
+                    </div>
+                </div>
+
+                <!-- כרטיסיית כללים נקייה וידידותית -->
+                <div class="flex flex-col items-start">
+                    <div class="w-full sm:w-auto sm:max-w-2xl bg-white rounded-2xl border border-blue-200/80 shadow-2xs overflow-hidden">
+                        <button type="button" onclick="toggleExcellenceCard()" class="w-full px-4 py-2.5 flex items-center justify-between gap-4 text-right bg-gradient-to-l from-blue-50/80 to-indigo-50/50 hover:from-blue-100/70 hover:to-indigo-100/60 transition-all">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center shadow-2xs">✨</span>
+                                <span class="text-xs sm:text-sm font-extrabold text-blue-950">שואפים למצוינות – כללי הניקוד</span>
+                            </div>
+                            <span id="excellence-chevron" class="text-xs font-bold text-blue-700 bg-white px-2.5 py-1 rounded-lg border border-blue-200/70 whitespace-nowrap">הצג כללים ▼</span>
+                        </button>
+                        <div id="excellence-card-body" class="hidden px-4 pb-4 pt-3 border-t border-slate-100 bg-white space-y-2.5 text-xs">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+                                    <div class="font-extrabold text-slate-800 mb-1.5">ניקוד יומי (ימים א'–ה'):</div>
+                                    <ul class="text-[11px] text-slate-600 space-y-1 leading-relaxed">
+                                        <li>• <strong>תפילת שחרית / תפילת מנחה:</strong> נוכחות מזכה ב-<strong class="text-emerald-700">+1 נק'</strong> לכל תפילה.</li>
+                                        <li>• <strong>הפקדת טלפון בבוקר (חובה):</strong> הפקדה מזכה ב-<strong class="text-emerald-700">+1 נק'</strong>. אי-הפקדה מורידה <strong class="text-red-600">-5 נק'</strong>.</li>
+                                        <li>• <strong>התנהגות והשתתפות בשיעורים:</strong> תפקוד טוב מזכה ב-<strong class="text-emerald-700">+1 נק'</strong>. הפרעה בשיעור מורידה <strong class="text-red-600">-0.5 נק'</strong>.</li>
+                                        <li>• <strong>הפקדת טלפון בלילה (בונוס):</strong> הפקדה מזכה ב-<strong class="text-emerald-700">+1 נק'</strong> ללילה + <strong class="text-blue-700">+1 נק' בונוס</strong> לרצף מלא של 5 לילות.</li>
+                                    </ul>
+                                </div>
+                                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+                                    <div class="font-extrabold text-slate-800 mb-1.5">ניקוד שבועי (פעם בשבוע) ויעדי חודש:</div>
+                                    <ul class="text-[11px] text-slate-600 space-y-1 leading-relaxed">
+                                        <li>• <strong>בין אדם לחברה (תרומה לחברה):</strong> עזרה לחבר, סידור הכיתה ומנהיגות מזכים ב-<strong class="text-emerald-700">+1 נק'</strong> בשבוע; פגיעה חברתית מורידה <strong class="text-red-600">-1 נק'</strong>.</li>
+                                        <li>• <strong>פנימייה (שבועי) / חברותא מעולה:</strong> מזכים ב-<strong class="text-emerald-700">+1 נק'</strong> כ"א בשבוע.</li>
+                                        <li>• <strong>מסירת שיעור / דבר תורה לשיעור:</strong> מזכה ב-<strong class="text-emerald-700">+1 נק'</strong> לשיעור.</li>
+                                        <li class="pt-1 border-t border-slate-200/70">
+                                            <strong class="text-emerald-700">95+ נק':</strong> מתמיד מצטיין | <strong class="text-blue-700">80–94:</strong> מעולה (במבצע!) | <strong class="text-amber-700">55–79:</strong> טוב, יש לאן להתקדם | <strong class="text-slate-700">מתחת ל-55:</strong> בדרך למטרה
+                                        </li>
+                                        <li class="pt-1 text-[10.5px] text-indigo-900 bg-indigo-50/70 px-2 py-1.5 rounded-lg border border-indigo-100">
+                                            <strong>שלב ב' – מסלול התקדמות אישית:</strong> גם מי שעדיין לא הגיע ל-80 נקודות אך מציג שיפור ניכר והתקדמות עקבית יוכל להצטרף למבצע במסלול מיוחד!
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- רשימת 32 התלמידים -->
+                <div id="daily-students-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+            </section>
+
+            <!-- ================= לשונית 2: חברותא ודבר תורה ================= -->
+            <section id="section-chavruta" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="text-sm font-bold text-slate-700">תאריך מפגש (א'–ה'):</label>
+                        <input type="date" id="chavruta-date-picker" onchange="onChavrutaDateChange(this.value)" class="px-3 py-2 rounded-xl border border-slate-300 font-bold text-sm text-blue-900 outline-none">
+                        <span id="chavruta-day-label" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800">יום א'</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="chavruta-filter-dvar" onchange="renderChavrutaList()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-slate-700 outline-none bg-white">
+                            <option value="all">כל התלמידים (32)</option>
+                            <option value="zero">עדיין לא מסרו דבר תורה (0)</option>
+                            <option value="one_plus">מסרו דבר תורה (1+)</option>
+                        </select>
+                        <input type="text" id="chavruta-search" oninput="renderChavrutaList()" placeholder="חיפוש תלמיד או חברותא..." class="px-3.5 py-2 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm w-full sm:w-52">
+                        <button type="button" id="btn-print-chavruta" onclick="openPrintPreview('chavruta')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm btn-press">
+                            הדפסה / PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- טווח תאריכים לריכוז דברי תורה -->
+                <div class="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold text-blue-950">
+                        <span>טווח ספירת דברי תורה וממוצע:</span>
+                        <input type="date" id="chavruta-range-start" onchange="renderChavrutaList()" class="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-white text-xs font-bold">
+                        <span>עד</span>
+                        <input type="date" id="chavruta-range-end" onchange="renderChavrutaList()" class="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-white text-xs font-bold">
+                    </div>
+                    <div id="chavruta-stats-summary" class="text-xs font-extrabold text-blue-800 bg-white px-3 py-1.5 rounded-xl border border-blue-200">
+                        טוען נתונים...
+                    </div>
+                </div>
+
+                <!-- רשימת חברותות -->
+                <div id="chavruta-students-container" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
+            </section>
+
+            <!-- ================= לשונית 3: סיכומים, רצף והדפסה ================= -->
+            <section id="section-summary" class="hidden space-y-5">
+                <!-- סרגל בחירת תקופה ופעולות -->
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="summary-period-preset" onchange="applySummaryPreset()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-sm text-slate-800 bg-white outline-none">
+                            <option value="month_4w">תקופה חודשית (4 שבועות מהיום הראשון)</option>
+                            <option value="week">השבוע הנוכחי (א'–ה')</option>
+                            <option value="30days">30 ימים אחרונים</option>
+                            <option value="year">כל השנה (תשפ"ז)</option>
+                            <option value="custom">טווח תאריכים מותאם</option>
+                        </select>
+                        <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                            <input type="date" id="summary-start-date" onchange="renderSummarySection()" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 outline-none">
+                            <span class="text-slate-400 text-xs">עד</span>
+                            <input type="date" id="summary-end-date" onchange="renderSummarySection()" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="exportSummaryCSV()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-xs btn-press">
+                            ייצוא לאקסל (CSV)
+                        </button>
+                        <button type="button" onclick="openPrintPreview('summary')" class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs btn-press">
+                            הדפסה / שמירת דוח
+                        </button>
+                    </div>
+                </div>
+
+                <!-- תצוגת רצף שבועי (ראשון עד חמישי א'-ה') -->
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">רצף שבועי יום-אחר-יום (ראשון עד חמישי א'–ה')</h2>
+                            <p class="text-xs text-slate-500">מעקב מהיר לפי שבוע: שחרית | טלפון בוקר | שיעורים | מנחה | טלפון לילה</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="changeSequenceWeek(-7)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">◀ שבוע קודם</button>
+                            <span id="sequence-week-label" class="text-xs font-extrabold text-blue-800 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200">שבוע נוכחי</span>
+                            <button type="button" onclick="changeSequenceWeek(7)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">שבוע הבא ▶</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr id="sequence-table-head" class="bg-slate-100 text-slate-700 border-b border-slate-200"></tr>
+                            </thead>
+                            <tbody id="sequence-table-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- טבלת סיכום תקופתית ושנתית מפורטת -->
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">ריכוז מספרי תקופתי ושנתי מצטבר (היה ✓ / לא היה ✗)</h2>
+                            <p class="text-xs text-slate-500">לחץ על שם תלמיד לצפייה בכל התאריכים המדויקים (חודשי ושנתי מלא)</p>
+                        </div>
+                        <input type="text" id="summary-search" oninput="renderSummaryTable()" placeholder="סינון תלמיד..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none w-48">
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                    <th class="py-2.5 px-2 font-extrabold">#</th>
+                                    <th class="py-2.5 px-2 font-extrabold">שם התלמיד</th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">ניקוד חודשי ודרגה</th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">ניקוד שנתי</th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">שחרית<br><span class="text-[10px] font-normal">כן ✓ / לא ✗</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">הפקדת טלפון בבוקר<br><span class="text-[10px] font-normal">כן ✓ / לא ✗</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">התנהגות והשתתפות בשיעורים<br><span class="text-[10px] font-normal">טובה ✓ / הפרעה ✗</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">מנחה<br><span class="text-[10px] font-normal">כן ✓ / לא ✗</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">הפקדת טלפון בלילה<br><span class="text-[10px] font-normal">כן ✓ / לא ✗</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">פנימייה<br><span class="text-[10px] font-normal">שבועי</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">בין אדם לחברה<br><span class="text-[10px] font-normal">+1 ✓ / -1 ✗</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">חברותא<br><span class="text-[10px] font-normal">היה ✓ / לא ✗</span></th>
+                                    <th class="py-2.5 px-2 font-extrabold text-center">מסירת שיעור לשיעור<br><span class="text-[10px] font-normal">מסר ✓ / לא ✗</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="summary-table-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- מודאל פירוט תאריכים לתלמיד -->
+    <div id="student-details-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+                <div>
+                    <h3 id="modal-student-name" class="text-lg sm:text-xl font-extrabold text-slate-900">פירוט תלמיד</h3>
+                    <p id="modal-student-range" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="modal-whatsapp-btn" onclick="copyCurrentModalStudentWhatsApp()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs btn-press">
+                        העתק סיכום לוואטסאפ
+                    </button>
+                    <div class="flex bg-slate-200/80 p-1 rounded-xl">
+                        <button type="button" id="modal-scope-period" onclick="switchModalScope('period')" class="px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-2xs">תקופה חודשית</button>
+                        <button type="button" id="modal-scope-year" onclick="switchModalScope('year')" class="px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600">שנתי מלא</button>
+                    </div>
+                    <button type="button" onclick="closeStudentModal()" class="w-9 h-9 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
+                </div>
+            </div>
+            <div id="modal-student-content" class="p-5 overflow-y-auto space-y-4 text-sm"></div>
+        </div>
+    </div>
+
+    <!-- מודאל הגדרות קודי גישה למחנך -->
+    <div id="access-settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="text-lg font-extrabold text-slate-900">הגדרות קודי גישה (מחנך בלבד)</h3>
+                <button type="button" onclick="closeAccessSettingsModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-xs text-slate-600 leading-relaxed">ניתן להחליף כאן את קודי הגישה באנגלית בכל עת. הקודים החדשים נשמרים מיד בענן וחוסמים את הקודים הישנים.</p>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">קוד כניסת מחנך (הרשאה מלאה)</label>
+                    <input type="text" id="input-teacher-code" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 outline-none font-bold text-sm text-left" dir="ltr" placeholder="SAMI100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">קוד כניסת מדריך / מנהל (הרשאה מלאה)</label>
+                    <input type="text" id="input-counselor-code" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 outline-none font-bold text-sm text-left" dir="ltr" placeholder="FIFA200">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAccessSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">ביטול</button>
+                    <button type="button" onclick="saveAccessCodes()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow-xs">שמור קודים בענן</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- חלון תצוגה מקדימה להדפסה / PDF (A4) -->
+    <div id="print-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50 no-print">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900 ml-2">תצוגה מקדימה להדפסה / PDF (דף A4)</h3>
+                    <div class="flex items-center gap-1 bg-slate-200/80 p-1 rounded-xl">
+                        <button type="button" onclick="setPrintScope('period')" id="print-scope-period" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-2xs">תקופה נבחרת (חודשי)</button>
+                        <button type="button" onclick="setPrintScope('week')" id="print-scope-week" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-700">שבוע נוכחי</button>
+                        <button type="button" onclick="setPrintScope('year')" id="print-scope-year" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-700">שנתי מלא</button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="downloadPrintableHTML()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm btn-press">
+                        שמור / שתף קובץ דוח
+                    </button>
+                    <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm btn-press">
+                        הדפס / PDF (מחשב)
+                    </button>
+                    <button type="button" onclick="closePrintPreview()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs sm:text-sm">
+                        סגור
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-200/70">
+                <div id="print-area" class="bg-white mx-auto max-w-[210mm] min-h-[297mm] p-6 sm:p-10 shadow-lg text-slate-900"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- לוגיקה וסנכרון לענן -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 32 תלמידי כיתה ט'1 תשפ"ז ממוינים לפי א'-ב' עם מזהים קבועים
+        const STUDENTS = [
+            { id: 'st_01', name: 'אגו אורי אושר' },
+            { id: 'st_02', name: 'אחיאל איתי' },
+            { id: 'st_03', name: 'אסולין דוד' },
+            { id: 'st_04', name: 'בוטבול יאיר מרדכי' },
+            { id: 'st_05', name: 'בוסקילה איתן' },
+            { id: 'st_06', name: 'בועז בניה יחיאל' },
+            { id: 'st_07', name: 'בלטי לביא' },
+            { id: 'st_08', name: 'בן צור יונתן' },
+            { id: 'st_09', name: 'בר ששת אריאל' },
+            { id: 'st_10', name: 'בר ששת יהודה' },
+            { id: 'st_11', name: 'בשירי ליאל שמואל' },
+            { id: 'st_12', name: 'גלבוע אורי יוסף' },
+            { id: 'st_13', name: 'גרוס גבריאל' },
+            { id: 'st_14', name: 'דהן רותם שלום' },
+            { id: 'st_15', name: 'דוגמה דוד' },
+            { id: 'st_16', name: 'דרוויש שחר' },
+            { id: 'st_17', name: 'הררי גבריאל' },
+            { id: 'st_18', name: 'חדד אריאל נהוראי' },
+            { id: 'st_19', name: 'חירמן גד' },
+            { id: 'st_20', name: 'יעקב מיכאל מיכאלי' },
+            { id: 'st_21', name: 'כהן נדב' },
+            { id: 'st_22', name: 'לבייב יהודה' },
+            { id: 'st_23', name: 'לנדאו אחיה מאיר' },
+            { id: 'st_24', name: 'מנחמוב נועם' },
+            { id: 'st_25', name: 'מנשה פאר' },
+            { id: 'st_26', name: 'ספז נועם גד פילי' },
+            { id: 'st_27', name: 'סרודי דביר' },
+            { id: 'st_28', name: 'עייש רוני גבריאל' },
+            { id: 'st_29', name: 'פז-בוגנים זהר' },
+            { id: 'st_30', name: 'צהר פנסטר אבינועם דוד' },
+            { id: 'st_31', name: 'קולטאי איתמר יהודה' },
+            { id: 'st_32', name: 'שמיר נגר בועז' }
+        ];
+
+        const HEBREW_DAYS = ['יום א\'', 'יום ב\'', 'יום ג\'', 'יום ד\'', 'יום ה\'', 'יום ו\'', 'שבת'];
+
+        const state = {
+            role: null,
+            selectedRoleTab: 'teacher',
+            accessCodes: {
+                teacher: 'SAMI100',
+                counselor: 'FIFA200'
+            },
+            currentTab: 'daily',
+            dailyViewMode: 'students',
+            selectedDailyTopic: 'shacharit',
+            dailyDate: getValidSchoolDateStr(new Date()),
+            chavrutaDate: getValidSchoolDateStr(new Date()),
+            sequenceWeekSunday: getSundayOfWeek(getValidSchoolDateStr(new Date())),
+            dailyRecords: {},
+            weeklyDormRecords: {},
+            weeklyFriendsRecords: {},
+            chavrutaRecords: {},
+            permanentPartners: {},
+            modalStudentId: null,
+            modalScope: 'period',
+            printType: 'summary',
+            printScope: 'period',
+            db: null,
+            user: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'kita-t1-5787'
+        };
+
+        // הכנס כאן את מפתחות ה-Firebase שלך כשאתה מעלה ל-GitHub (אם ריק - יעבוד אוטומטית בסביבת הצ'אט)
+        const GITHUB_FIREBASE_CONFIG = null;
+
+        // אתחול Firebase וסנכרון Multi-Device בזמן אמת
+        async function initFirebase() {
+            updateNetworkStatusUI();
+            window.addEventListener('online', updateNetworkStatusUI);
+            window.addEventListener('offline', updateNetworkStatusUI);
+
+            try {
+                let firebaseConfig = GITHUB_FIREBASE_CONFIG;
+                if (!firebaseConfig && typeof __firebase_config !== 'undefined') {
+                    firebaseConfig = JSON.parse(__firebase_config);
+                }
+
+                if (!firebaseConfig || !firebaseConfig.apiKey) {
+                    document.getElementById('sync-status').innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> מצב מקומי (ממתין להגדרת ענן)';
+                    return;
+                }
+
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                state.db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    state.user = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    state.user = cred.user;
+                }
+
+                startRealtimeListeners();
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                document.getElementById('sync-status').innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span> שגיאת חיבור לענן';
+            }
+        }
+
+        function updateNetworkStatusUI() {
+            const el = document.getElementById('sync-status');
+            if (!el) return;
+            if (!navigator.onLine) {
+                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> אופליין – יסתנכרן עם החיבור לרשת';
+                el.className = 'text-xs font-medium text-amber-600 flex items-center gap-1';
+            } else if (state.db && state.user) {
+                el.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span> מסונכרן לכל המכשירים';
+                el.className = 'text-xs font-medium text-emerald-600 flex items-center gap-1';
+            }
+        }
+
+        function startRealtimeListeners() {
+            if (!state.db || !state.user) return;
+            updateNetworkStatusUI();
+
+            const dailyCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'daily_records');
+            onSnapshot(dailyCol, { includeMetadataChanges: true }, (snap) => {
+                snap.forEach(docSnap => {
+                    state.dailyRecords[docSnap.id] = docSnap.data().students || {};
+                });
+                refreshAllOpenViews();
+            }, (err) => console.error('daily listener error:', err));
+
+            const dormCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'weekly_dorm');
+            onSnapshot(dormCol, { includeMetadataChanges: true }, (snap) => {
+                snap.forEach(docSnap => {
+                    state.weeklyDormRecords[docSnap.id] = docSnap.data().students || {};
+                });
+                refreshAllOpenViews();
+            }, (err) => console.error('dorm listener error:', err));
+
+            const friendsCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'weekly_friends');
+            onSnapshot(friendsCol, { includeMetadataChanges: true }, (snap) => {
+                snap.forEach(docSnap => {
+                    state.weeklyFriendsRecords[docSnap.id] = docSnap.data().students || {};
+                });
+                refreshAllOpenViews();
+            }, (err) => console.error('friends listener error:', err));
+
+            const chavCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'chavruta_records');
+            onSnapshot(chavCol, { includeMetadataChanges: true }, (snap) => {
+                snap.forEach(docSnap => {
+                    state.chavrutaRecords[docSnap.id] = docSnap.data().students || {};
+                });
+                refreshAllOpenViews();
+            }, (err) => console.error('chavruta listener error:', err));
+
+            const metaCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'class_meta');
+            onSnapshot(metaCol, { includeMetadataChanges: true }, (snap) => {
+                snap.forEach(docSnap => {
+                    if (docSnap.id === 'partners') {
+                        state.permanentPartners = docSnap.data().map || {};
+                    } else if (docSnap.id === 'access_codes') {
+                        const data = docSnap.data();
+                        if (data.teacher) state.accessCodes.teacher = data.teacher;
+                        if (data.counselor) state.accessCodes.counselor = data.counselor;
+                    }
+                });
+                refreshAllOpenViews();
+            }, (err) => console.error('meta listener error:', err));
+        }
+
+        function refreshAllOpenViews() {
+            refreshActiveView();
+            const studentModal = document.getElementById('student-details-modal');
+            if (studentModal && !studentModal.classList.contains('hidden') && state.modalStudentId) {
+                renderStudentModalContent();
+            }
+            const printModal = document.getElementById('print-preview-modal');
+            if (printModal && !printModal.classList.contains('hidden')) {
+                renderPrintContent();
+            }
+        }
+
+        async function saveDailyField(dateStr, studentId, field, value) {
+            if (state.role === 'student') return;
+            if (!state.dailyRecords[dateStr]) state.dailyRecords[dateStr] = {};
+            if (!state.dailyRecords[dateStr][studentId]) state.dailyRecords[dateStr][studentId] = {};
+
+            const currentVal = state.dailyRecords[dateStr][studentId][field];
+            const nextVal = (currentVal === value) ? '' : value;
+            state.dailyRecords[dateStr][studentId][field] = nextVal;
+            renderDailyList();
+
+            if (!state.db || !state.user) return;
+            try {
+                const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'daily_records', dateStr);
+                await setDoc(ref, {
+                    date: dateStr,
+                    students: {
+                        [studentId]: {
+                            [field]: nextVal
+                        }
+                    }
+                }, { merge: true });
+            } catch (e) {
+                console.error('Save daily error:', e);
+                showToast('שגיאה בשמירה לענן', 'error');
+            }
+        }
+
+        async function saveWeeklyDormField(dateStr, studentId, value) {
+            if (state.role === 'student') return;
+            const sundayStr = getSundayOfWeek(dateStr);
+            if (!state.weeklyDormRecords[sundayStr]) state.weeklyDormRecords[sundayStr] = {};
+
+            const currentVal = state.weeklyDormRecords[sundayStr][studentId];
+            const nextVal = (currentVal === value) ? '' : value;
+            state.weeklyDormRecords[sundayStr][studentId] = nextVal;
+            renderDailyList();
+
+            if (!state.db || !state.user) return;
+            try {
+                const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'weekly_dorm', sundayStr);
+                await setDoc(ref, {
+                    sunday: sundayStr,
+                    students: {
+                        [studentId]: nextVal
+                    }
+                }, { merge: true });
+            } catch (e) {
+                console.error('Save weekly dorm error:', e);
+                showToast('שגיאה בשמירת פנימייה לענן', 'error');
+            }
+        }
+
+        async function saveWeeklyFriendsField(dateStr, studentId, value) {
+            if (state.role === 'student') return;
+            const sundayStr = getSundayOfWeek(dateStr);
+            if (!state.weeklyFriendsRecords[sundayStr]) state.weeklyFriendsRecords[sundayStr] = {};
+
+            const currentVal = state.weeklyFriendsRecords[sundayStr][studentId];
+            const nextVal = (currentVal === value) ? '' : value;
+            state.weeklyFriendsRecords[sundayStr][studentId] = nextVal;
+            renderDailyList();
+
+            if (!state.db || !state.user) return;
+            try {
+                const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'weekly_friends', sundayStr);
+                await setDoc(ref, {
+                    sunday: sundayStr,
+                    students: {
+                        [studentId]: nextVal
+                    }
+                }, { merge: true });
+            } catch (e) {
+                console.error('Save weekly friends error:', e);
+                showToast('שגיאה בשמירת בין אדם לחברו לענן', 'error');
+            }
+        }
+
+        async function saveChavrutaField(dateStr, studentId, field, value) {
+            if (state.role === 'student') return;
+            if (!state.chavrutaRecords[dateStr]) state.chavrutaRecords[dateStr] = {};
+            if (!state.chavrutaRecords[dateStr][studentId]) state.chavrutaRecords[dateStr][studentId] = {};
+
+            state.chavrutaRecords[dateStr][studentId][field] = value;
+
+            if (field === 'partner' && value.trim()) {
+                state.permanentPartners[studentId] = value.trim();
+                if (state.db && state.user) {
+                    const metaRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'class_meta', 'partners');
+                    setDoc(metaRef, { map: { [studentId]: value.trim() } }, { merge: true }).catch(() => {});
+                }
+            }
+
+            renderChavrutaList();
+
+            if (!state.db || !state.user) return;
+            try {
+                const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'chavruta_records', dateStr);
+                await setDoc(ref, {
+                    date: dateStr,
+                    students: {
+                        [studentId]: {
+                            [field]: value
+                        }
+                    }
+                }, { merge: true });
+            } catch (e) {
+                console.error('Save chavruta error:', e);
+                showToast('שגיאה בשמירת חברותא לענן', 'error');
+            }
+        }
+
+        // מסך כניסה והרשאות
+        window.selectRoleTab = function(tab) {
+            state.selectedRoleTab = tab;
+            const teacherBtn = document.getElementById('role-tab-teacher');
+            const counselorBtn = document.getElementById('role-tab-counselor');
+            document.getElementById('login-error').classList.add('hidden');
+
+            if (tab === 'teacher') {
+                teacherBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-xs';
+                counselorBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
+            } else {
+                counselorBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-xs';
+                teacherBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
+            }
+        };
+
+        window.handleLogin = function() {
+            const rawCode = document.getElementById('access-code').value.trim();
+            const normalized = rawCode.toUpperCase().replace(/\s+/g, '');
+            const errorEl = document.getElementById('login-error');
+
+            const customTeacherNorm = (state.accessCodes.teacher || 'SAMI100').toUpperCase().replace(/\s+/g, '');
+            const customCounselorNorm = (state.accessCodes.counselor || 'FIFA200').toUpperCase().replace(/\s+/g, '');
+
+            const isTeacherCode = (normalized === customTeacherNorm);
+            const isCounselorCode = (normalized === customCounselorNorm);
+
+            if (state.selectedRoleTab === 'teacher' && isTeacherCode) {
+                enterSystem('teacher');
+            } else if (state.selectedRoleTab === 'counselor' && isCounselorCode) {
+                enterSystem('counselor');
+            } else if (isTeacherCode) {
+                enterSystem('teacher');
+            } else if (isCounselorCode) {
+                enterSystem('counselor');
+            } else {
+                errorEl.classList.remove('hidden');
+            }
+        };
+
+        window.enterAsStudent = function() {
+            enterSystem('student');
+        };
+
+        function enterSystem(role) {
+            state.role = role;
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+
+            const badge = document.getElementById('role-badge');
+            const navTabs = document.getElementById('main-nav-tabs');
+            const printChavrutaBtn = document.getElementById('btn-print-chavruta');
+            const accessSettingsBtn = document.getElementById('btn-access-settings');
+            const dailyModeBar = document.getElementById('daily-mode-bar');
+
+            if (role === 'teacher') {
+                badge.textContent = 'מחנך (עריכה מלאה)';
+                badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800';
+                navTabs.classList.remove('hidden');
+                printChavrutaBtn.classList.remove('hidden');
+                accessSettingsBtn.classList.remove('hidden');
+                dailyModeBar.classList.remove('hidden');
+            } else if (role === 'counselor') {
+                badge.textContent = 'מדריך / מנהל (עריכה מלאה)';
+                badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800';
+                navTabs.classList.remove('hidden');
+                printChavrutaBtn.classList.remove('hidden');
+                accessSettingsBtn.classList.add('hidden');
+                dailyModeBar.classList.remove('hidden');
+            } else {
+                badge.textContent = 'תצוגת תלמידים';
+                badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700';
+                navTabs.classList.add('hidden');
+                printChavrutaBtn.classList.add('hidden');
+                accessSettingsBtn.classList.add('hidden');
+                dailyModeBar.classList.add('hidden');
+                state.dailyViewMode = 'students';
+            }
+
+            initDatesUI();
+            switchTab('daily');
+        }
+
+        window.logout = function() {
+            state.role = null;
+            document.getElementById('access-code').value = '';
+            document.getElementById('login-error').classList.add('hidden');
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+        };
+
+        // הגדרות קודי גישה למחנך
+        window.openAccessSettingsModal = function() {
+            if (state.role !== 'teacher') return;
+            document.getElementById('input-teacher-code').value = state.accessCodes.teacher || 'SAMI100';
+            document.getElementById('input-counselor-code').value = state.accessCodes.counselor || 'FIFA200';
+            document.getElementById('access-settings-modal').classList.remove('hidden');
+        };
+
+        window.closeAccessSettingsModal = function() {
+            document.getElementById('access-settings-modal').classList.add('hidden');
+        };
+
+        window.saveAccessCodes = async function() {
+            if (state.role !== 'teacher') return;
+            const tCode = document.getElementById('input-teacher-code').value.trim().toUpperCase();
+            const cCode = document.getElementById('input-counselor-code').value.trim().toUpperCase();
+            if (tCode.length < 3 || cCode.length < 3) {
+                showToast('יש להזין קוד באורך 3 תווים לפחות', 'error');
+                return;
+            }
+            if (tCode === cCode) {
+                showToast('קוד המחנך וקוד המדריך חייבים להיות שונים', 'error');
+                return;
+            }
+            state.accessCodes.teacher = tCode;
+            state.accessCodes.counselor = cCode;
+            closeAccessSettingsModal();
+            showToast('קודי הגישה עודכנו בהצלחה!');
+
+            if (state.db && state.user) {
+                try {
+                    const ref = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'class_meta', 'access_codes');
+                    await setDoc(ref, { teacher: tCode, counselor: cCode }, { merge: true });
+                } catch (e) {
+                    console.error('Save codes error:', e);
+                    showToast('שגיאה בשמירת הקודים לענן', 'error');
+                }
+            }
+        };
+
+        // ניווט בין לשוניות
+        window.switchTab = function(tabName) {
+            if (state.role === 'student' && tabName === 'summary') return;
+            state.currentTab = tabName;
+            ['daily', 'chavruta', 'summary'].forEach(t => {
+                const sec = document.getElementById(`section-${t}`);
+                const btn = document.getElementById(`nav-tab-${t}`);
+                if (!sec || !btn) return;
+                if (t === tabName) {
+                    sec.classList.remove('hidden');
+                    btn.className = 'tab-btn px-4 py-3 text-sm font-bold border-b-2 border-blue-700 text-blue-700 whitespace-nowrap transition-all';
+                } else {
+                    sec.classList.add('hidden');
+                    btn.className = 'tab-btn px-4 py-3 text-sm font-bold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-all';
+                }
+            });
+            refreshActiveView();
+        };
+
+        function refreshActiveView() {
+            if (!state.role) return;
+            if (state.currentTab === 'daily') renderDailyList();
+            else if (state.currentTab === 'chavruta') renderChavrutaList();
+            else if (state.currentTab === 'summary' && state.role !== 'student') renderSummarySection();
+        }
+
+        function initDatesUI() {
+            const todayStr = getValidSchoolDateStr(new Date());
+            state.dailyDate = todayStr;
+            state.chavrutaDate = todayStr;
+            state.sequenceWeekSunday = getSundayOfWeek(todayStr);
+
+            document.getElementById('daily-date-picker').value = todayStr;
+            updateDailyHeader();
+
+            document.getElementById('chavruta-date-picker').value = todayStr;
+            updateChavrutaHeader();
+
+            const firstStart = getFirstRecordedSchoolDate();
+            const startObj = parseDateStr(firstStart);
+            const endObj = new Date(startObj);
+            endObj.setDate(startObj.getDate() + 25);
+            const end4WStr = formatDateStr(endObj);
+
+            document.getElementById('chavruta-range-start').value = firstStart;
+            document.getElementById('chavruta-range-end').value = end4WStr;
+
+            document.getElementById('summary-period-preset').value = 'month_4w';
+            document.getElementById('summary-start-date').value = firstStart;
+            document.getElementById('summary-end-date').value = end4WStr;
+        }
+
+        // ================= לשונית 1: סימון יומי =================
+        window.changeDailyDate = function(deltaDays) {
+            const d = parseDateStr(state.dailyDate);
+            d.setDate(d.getDate() + deltaDays);
+            if (d.getDay() === 5) d.setDate(d.getDate() + (deltaDays > 0 ? 2 : -1));
+            if (d.getDay() === 6) d.setDate(d.getDate() + (deltaDays > 0 ? 1 : -2));
+            state.dailyDate = formatDateStr(d);
+            document.getElementById('daily-date-picker').value = state.dailyDate;
+            updateDailyHeader();
+            renderDailyList();
+        };
+
+        window.onDatePickerChange = function(val) {
+            if (!val) return;
+            const d = parseDateStr(val);
+            if (d.getDay() === 5 || d.getDay() === 6) {
+                showToast('שבוע הפעילות הוא א\'–ה\' בלבד. הועברת ליום פעילות תקין.', 'warn');
+                state.dailyDate = getValidSchoolDateStr(d);
+                document.getElementById('daily-date-picker').value = state.dailyDate;
+            } else {
+                state.dailyDate = val;
+            }
+            updateDailyHeader();
+            renderDailyList();
+        };
+
+        window.goToTodayDaily = function() {
+            state.dailyDate = getValidSchoolDateStr(new Date());
+            document.getElementById('daily-date-picker').value = state.dailyDate;
+            updateDailyHeader();
+            renderDailyList();
+        };
+
+        function updateDailyHeader() {
+            const d = parseDateStr(state.dailyDate);
+            document.getElementById('daily-hebrew-day').textContent = HEBREW_DAYS[d.getDay()];
+            const sunStr = getSundayOfWeek(state.dailyDate);
+            const thuDate = parseDateStr(sunStr);
+            thuDate.setDate(thuDate.getDate() + 4);
+            document.getElementById('daily-week-range-badge').textContent = `שבוע: ${formatHebrewDisplayDate(sunStr)} – ${formatHebrewDisplayDate(formatDateStr(thuDate))} (א'–ה')`;
+        }
+
+        window.setDailyViewMode = function(mode) {
+            state.dailyViewMode = mode;
+            const btnStudents = document.getElementById('btn-mode-students');
+            const btnTopic = document.getElementById('btn-mode-topic');
+            const topicBar = document.getElementById('topic-selector-bar');
+
+            if (mode === 'students') {
+                btnStudents.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-2xs transition-all';
+                btnTopic.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition-all';
+                topicBar.classList.add('hidden');
+            } else {
+                btnTopic.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-blue-700 shadow-2xs transition-all';
+                btnStudents.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition-all';
+                topicBar.classList.remove('hidden');
+            }
+            renderDailyList();
+        };
+
+        window.selectDailyTopic = function(topicKey) {
+            state.selectedDailyTopic = topicKey;
+            const allTopics = ['shacharit', 'phoneMorning', 'lessons', 'mincha', 'phoneNight', 'dorm', 'friends'];
+            allTopics.forEach(t => {
+                const el = document.getElementById(`topic-pill-${t}`);
+                if (!el) return;
+                if (t === topicKey) {
+                    el.className = 'topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white shadow-xs btn-press';
+                } else if (t === 'dorm') {
+                    el.className = 'topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-50 text-indigo-800 hover:bg-indigo-100 btn-press';
+                } else if (t === 'friends') {
+                    el.className = 'topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-teal-50 text-teal-800 hover:bg-teal-100 btn-press';
+                } else {
+                    el.className = 'topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 btn-press';
+                }
+            });
+            renderDailyList();
+        };
+
+        window.toggleExcellenceCard = function() {
+            const body = document.getElementById('excellence-card-body');
+            const chev = document.getElementById('excellence-chevron');
+            if (!body || !chev) return;
+            const isHidden = body.classList.contains('hidden');
+            if (isHidden) {
+                body.classList.remove('hidden');
+                chev.textContent = 'הסתר ▲';
+            } else {
+                body.classList.add('hidden');
+                chev.textContent = 'הצג כללים ▼';
+            }
+        };
+
+        function copyTextSafe(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('הסיכום הועתק! ניתן להדביק ולשלוח להורים בוואטסאפ.');
+            } catch (e) {
+                showToast('לא ניתן להעתיק אוטומטית בדפדפן זה', 'error');
+            }
+            ta.remove();
+        }
+
+        window.copyStudentWhatsAppSummary = function(studentId) {
+            const st = STUDENTS.find(s => s.id === studentId);
+            if (!st) return;
+            const sunStr = getSundayOfWeek(state.dailyDate);
+            const weekDates = getWeekDatesArray(sunStr);
+            const cWeek = computeStudentPeriodCounts(studentId, weekDates[0], weekDates[4]);
+            const scoreInfo = calculateStudentScoreAndRank(studentId, state.dailyDate);
+            const trendInfo = buildStudentTrendSparkline(studentId, state.dailyDate);
+
+            const isPositive = (scoreInfo.monthlyPoints >= 80 || trendInfo.diff > 0);
+            const isNeedsAttention = (scoreInfo.monthlyPoints < 55 || trendInfo.diff < 0);
+
+            let openingLine = `שלום להורים היקרים של *${st.name}* (כיתה ט'1 תשפ"ז),`;
+            let closingLine = `ממשיכים ללוות ולשאוף למצוינות יחד.`;
+
+            if (isPositive && !isNeedsAttention) {
+                openingLine = `שלום להורים היקרים של *${st.name}* (כיתה ט'1 תשפ"ז) 🌟\nשמח לשתף אתכם בהתקדמות יפה ומרשימה השבוע:`;
+                closingLine = `יישר כוח גדול! גאים בהשקעה ובהתמדה 💪`;
+            } else if (isNeedsAttention) {
+                openingLine = `שלום להורים היקרים של *${st.name}* (כיתה ט'1 תשפ"ז),\nחשוב לי לשתף אתכם בתמונת המצב השבועית כדי שנוכל לחזק ולדייק יחד:`;
+                closingLine = `נשמח לשיתוף פעולה ושיחת עידוד בבית כדי לעלות חזרה למסלול המצוינות 🤝`;
+            }
+
+            const friendsWeekStatus = cWeek.friendsPos > 0 ? 'תרומה חיובית לחברה (+1) ✓' : (cWeek.friendsNeg > 0 ? 'דורש חיזוק בין אדם לחברה (-1)' : 'טרם סומן');
+
+            const msg = [
+                openingLine,
+                ``,
+                `📅 *סיכום השבוע (${formatHebrewDisplayDate(weekDates[0])} – ${formatHebrewDisplayDate(weekDates[4])}):*`,
+                `• תפילת שחרית: ${cWeek.shacharitYes} ימים`,
+                `• הפקדת טלפון בבוקר: ${cWeek.phoneMorningYes} ימים${cWeek.phoneMorningNo > 0 ? ` (חסר: ${cWeek.phoneMorningNo})` : ''}`,
+                `• התנהגות והשתתפות בשיעורים: ${cWeek.lessonsGood} ימים${cWeek.lessonsDisturbance > 0 ? ` (הפרעות: ${cWeek.lessonsDisturbance})` : ''}`,
+                `• תפילת מנחה: ${cWeek.minchaYes} ימים`,
+                `• הפקדת טלפון בלילה: ${cWeek.phoneNightYes} לילות`,
+                `• בין אדם לחברה (תרומה לחברה): ${friendsWeekStatus}`,
+                `• חברותא: ${scoreInfo.weeklyChavrutaStatus}`,
+                `• מסירת שיעור / דבר תורה לשיעור: ${scoreInfo.monthlyLessonsDelivered}`,
+                ``,
+                `📊 *ניקוד שבועי:* ${scoreInfo.weeklyPoints} מתוך ${scoreInfo.weeklyMax} נק'`,
+                `🏆 *מאזן חודשי מצטבר:* ${scoreInfo.monthlyPoints} נק' (*${scoreInfo.rank.label}*)`,
+                ``,
+                closingLine
+            ].join('\n');
+
+            copyTextSafe(msg);
+        };
+
+        window.copyCurrentModalStudentWhatsApp = function() {
+            if (state.modalStudentId) {
+                window.copyStudentWhatsAppSummary(state.modalStudentId);
+            }
+        };
+
+        // חישוב נקודות מדויק לטווח תאריכים (שבועי / חודשי / שנתי) לפי כל הכללים
+        function calculatePointsForRange(studentId, startDateStr, endDateStr) {
+            let earnedPoints = 0;
+            let lessonsDelivered = 0;
+            const visitedSundays = new Set();
+
+            let cur = parseDateStr(startDateStr);
+            const end = parseDateStr(endDateStr);
+
+            while (cur <= end) {
+                const dayOfWeek = cur.getDay();
+                if (dayOfWeek !== 5 && dayOfWeek !== 6) {
+                    const dStr = formatDateStr(cur);
+                    const rec = (state.dailyRecords[dStr] && state.dailyRecords[dStr][studentId]) || {};
+
+                    if (rec.shacharit === 'yes') earnedPoints += 1;
+                    if (rec.phoneMorning === 'yes') earnedPoints += 1;
+                    else if (rec.phoneMorning === 'no') earnedPoints -= 5;
+
+                    if (rec.lessons === 'good') earnedPoints += 1;
+                    else if (rec.lessons === 'disturbance') earnedPoints -= 0.5;
+
+                    if (rec.mincha === 'yes') earnedPoints += 1;
+                    if (rec.phoneNight === 'yes') earnedPoints += 1;
+
+                    const chavRec = (state.chavrutaRecords[dStr] && state.chavrutaRecords[dStr][studentId]) || {};
+                    if (chavRec.dvarTorah === 'yes') {
+                        earnedPoints += 1;
+                        lessonsDelivered += 1;
+                    }
+
+                    visitedSundays.add(getSundayOfWeek(dStr));
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+
+            visitedSundays.forEach(sunStr => {
+                const weekDates = getWeekDatesArray(sunStr);
+                const dormVal = state.weeklyDormRecords[sunStr] && state.weeklyDormRecords[sunStr][studentId];
+                if (dormVal === 'medium' || dormVal === 'good' || dormVal === 'excellent') {
+                    earnedPoints += 1;
+                }
+
+                const friendsVal = state.weeklyFriendsRecords[sunStr] && state.weeklyFriendsRecords[sunStr][studentId];
+                if (friendsVal === 'positive') {
+                    earnedPoints += 1;
+                } else if (friendsVal === 'negative') {
+                    earnedPoints -= 1;
+                }
+
+                let nightStreak = 0;
+                let hasExcellentChavruta = false;
+                weekDates.forEach(wDate => {
+                    const dRec = (state.dailyRecords[wDate] && state.dailyRecords[wDate][studentId]) || {};
+                    if (dRec.phoneNight === 'yes') nightStreak++;
+
+                    const cRec = (state.chavrutaRecords[wDate] && state.chavrutaRecords[wDate][studentId]) || {};
+                    if (cRec.quality === 'excellent') hasExcellentChavruta = true;
+                });
+
+                if (nightStreak === 5) earnedPoints += 1;
+                if (hasExcellentChavruta) earnedPoints += 1;
+            });
+
+            return {
+                earnedPoints: Math.max(0, Number(earnedPoints.toFixed(1))),
+                lessonsDelivered
+            };
+        }
+
+        function buildStudentTrendSparkline(studentId, referenceDateStr, largeMode = false) {
+            const currentSunStr = getSundayOfWeek(referenceDateStr);
+            const weeksPts = [];
+            for (let i = 3; i >= 0; i--) {
+                const d = parseDateStr(currentSunStr);
+                d.setDate(d.getDate() - (i * 7));
+                const sunStr = formatDateStr(d);
+                const wDates = getWeekDatesArray(sunStr);
+                const res = calculatePointsForRange(studentId, wDates[0], wDates[4]);
+                weeksPts.push(res.earnedPoints);
+            }
+
+            const prevPts = weeksPts[2];
+            const currPts = weeksPts[3];
+            const diff = Number((currPts - prevPts).toFixed(1));
+
+            let strokeColor = '#2563eb';
+            let trendText = 'יציב';
+            let trendIcon = '→';
+            let trendBadgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
+
+            if (diff > 0) {
+                strokeColor = '#059669';
+                trendText = `עלייה (+${diff})`;
+                trendIcon = '↗';
+                trendBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            } else if (diff < 0) {
+                strokeColor = '#e11d48';
+                trendText = `ירידה (${diff})`;
+                trendIcon = '↘';
+                trendBadgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+            } else if (currPts >= 23) {
+                strokeColor = '#059669';
+                trendText = 'מצוינות יציבה';
+                trendIcon = '★';
+                trendBadgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            }
+
+            const maxVal = 30;
+            const width = largeMode ? 116 : 64;
+            const height = largeMode ? 36 : 22;
+            const padX = largeMode ? 7 : 4;
+            const padY = largeMode ? 6 : 4;
+            const stepX = (width - padX * 2) / 3;
+
+            const coords = weeksPts.map((val, idx) => {
+                const x = padX + idx * stepX;
+                const ratio = Math.min(1, Math.max(0, val / maxVal));
+                const y = (height - padY) - ratio * (height - padY * 2);
+                return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), val };
+            });
+
+            const pointsAttr = coords.map(c => `${c.x},${c.y}`).join(' ');
+
+            if (largeMode) {
+                const svgHtml = `
+                    <div class="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl border ${trendBadgeClass}" title="מגמת 4 שבועות אחרונים: ${weeksPts.join(' ← ')} נק'">
+                        <div class="flex flex-col">
+                            <span class="text-[10px] font-bold opacity-75">מגמת התקדמות (4 שבועות)</span>
+                            <span class="text-xs font-black mt-0.5">${trendIcon} ${trendText}</span>
+                        </div>
+                        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="overflow-visible shrink-0">
+                            <polyline fill="none" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${pointsAttr}" />
+                            ${coords.map((c, idx) => `<circle cx="${c.x}" cy="${c.y}" r="${idx === 3 ? 3.8 : 2.3}" fill="${strokeColor}" />`).join('')}
+                        </svg>
+                    </div>
+                `;
+                return { svgHtml, diff, weeksPts };
+            }
+
+            const svgHtml = `
+                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border ${trendBadgeClass}" title="מגמת 4 שבועות אחרונים: ${weeksPts.join(' ← ')} נק'">
+                    <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="overflow-visible shrink-0">
+                        <polyline fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pointsAttr}" />
+                        ${coords.map((c, idx) => `<circle cx="${c.x}" cy="${c.y}" r="${idx === 3 ? 2.8 : 1.7}" fill="${strokeColor}" />`).join('')}
+                    </svg>
+                    <span class="text-[11px] font-extrabold whitespace-nowrap">${trendIcon} ${trendText}</span>
+                </div>
+            `;
+
+            return { svgHtml, diff, weeksPts };
+        }
+
+        function calculateStudentScoreAndRank(studentId, referenceDateStr, customMonthStart = null, customMonthEnd = null) {
+            const sundayStr = getSundayOfWeek(referenceDateStr);
+            const weekDates = getWeekDatesArray(sundayStr);
+            const weekRes = calculatePointsForRange(studentId, weekDates[0], weekDates[4]);
+
+            // חישוב חודשי: 4 שבועות (20 ימי פעילות) מהיום הראשון שהתחילו לסמן
+            let monthStartStr = customMonthStart;
+            let monthEndStr = customMonthEnd;
+            if (!monthStartStr || !monthEndStr) {
+                monthStartStr = getFirstRecordedSchoolDate();
+                const sObj = parseDateStr(monthStartStr);
+                const eObj = new Date(sObj);
+                eObj.setDate(sObj.getDate() + 25);
+                monthEndStr = formatDateStr(eObj);
+            }
+            const monthRes = calculatePointsForRange(studentId, monthStartStr, monthEndStr);
+
+            // חישוב שנתי מצטבר (מתחילת השנה ועד היום)
+            const yearStartStr = getYearStartDateStr();
+            const todayStr = getValidSchoolDateStr(new Date());
+            const yearRes = calculatePointsForRange(studentId, yearStartStr, todayStr);
+
+            // מצב חברותא בשבוע הנוכחי
+            let weeklyChavrutaStatus = 'טרם סומן';
+            weekDates.forEach(wDate => {
+                const cRec = (state.chavrutaRecords[wDate] && state.chavrutaRecords[wDate][studentId]) || {};
+                if (cRec.quality === 'excellent') weeklyChavrutaStatus = 'מעולה ✓';
+                else if (cRec.quality === 'ok' && weeklyChavrutaStatus !== 'מעולה ✓') weeklyChavrutaStatus = 'מספק';
+                else if (cRec.quality === 'bad' && weeklyChavrutaStatus === 'טרם סומן') weeklyChavrutaStatus = 'לא טוב';
+                else if (cRec.attendance === 'yes' && weeklyChavrutaStatus === 'טרם סומן') weeklyChavrutaStatus = 'היה בחברותא ✓';
+                else if (cRec.attendance === 'no' && weeklyChavrutaStatus === 'טרם סומן') weeklyChavrutaStatus = 'לא היה ✗';
+            });
+
+            // 4 שלבי ההערכה החודשיים (רף כניסה למבצע = 80+)
+            const mPts = monthRes.earnedPoints;
+            let rank = {
+                label: 'בדרך למטרה',
+                badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
+                cardAccent: 'border-r-4 border-r-slate-400'
+            };
+            if (mPts >= 95) {
+                rank = {
+                    label: 'מתמיד מצטיין',
+                    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    cardAccent: 'border-r-4 border-r-emerald-500'
+                };
+            } else if (mPts >= 80) {
+                rank = {
+                    label: 'מעולה (במבצע!)',
+                    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+                    cardAccent: 'border-r-4 border-r-blue-500'
+                };
+            } else if (mPts >= 55) {
+                rank = {
+                    label: 'טוב, יש לאן להתקדם',
+                    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+                    cardAccent: 'border-r-4 border-r-amber-400'
+                };
+            }
+
+            return {
+                weeklyPoints: weekRes.earnedPoints,
+                weeklyMax: 30,
+                monthlyPoints: mPts,
+                yearlyPoints: yearRes.earnedPoints,
+                monthlyLessonsDelivered: monthRes.lessonsDelivered,
+                weeklyChavrutaStatus,
+                rank
+            };
+        }
+
+        function renderDailyList() {
+            const container = document.getElementById('daily-students-container');
+            const query = (document.getElementById('daily-search').value || '').trim();
+            const isReadonly = (state.role === 'student');
+            const dayData = state.dailyRecords[state.dailyDate] || {};
+            const sundayStr = getSundayOfWeek(state.dailyDate);
+            const weekDormData = state.weeklyDormRecords[sundayStr] || {};
+            const weekFriendsData = state.weeklyFriendsRecords[sundayStr] || {};
+
+            const filtered = STUDENTS.filter(s => s.name.includes(query));
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 font-bold">לא נמצאו תלמידים התואמים לחיפוש.</div>`;
+                return;
+            }
+
+            // מצב סימון מהיר לפי נושא (למחנך/מדריך) - מותאם לבוהן ימין
+            if (!isReadonly && state.dailyViewMode === 'topic') {
+                container.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3';
+                const topic = state.selectedDailyTopic;
+
+                container.innerHTML = filtered.map((st, idx) => {
+                    const rec = dayData[st.id] || {};
+                    const dormVal = weekDormData[st.id] || '';
+                    const friendsVal = weekFriendsData[st.id] || '';
+                    let controlsHtml = '';
+
+                    if (topic === 'dorm') {
+                        controlsHtml = `
+                            <div class="grid grid-cols-3 gap-2 w-full">
+                                <button type="button" onclick="window.__toggleDorm('${st.id}', 'medium')"
+                                    class="py-2.5 px-2 rounded-xl text-xs font-extrabold border btn-press ${dormVal === 'medium' ? 'bg-amber-500 text-white border-amber-500 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">בינונית</button>
+                                <button type="button" onclick="window.__toggleDorm('${st.id}', 'good')"
+                                    class="py-2.5 px-2 rounded-xl text-xs font-extrabold border btn-press ${dormVal === 'good' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">טובה</button>
+                                <button type="button" onclick="window.__toggleDorm('${st.id}', 'excellent')"
+                                    class="py-2.5 px-2 rounded-xl text-xs font-extrabold border btn-press ${dormVal === 'excellent' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">מעולה</button>
+                            </div>
+                        `;
+                    } else if (topic === 'friends') {
+                        controlsHtml = `
+                            <div class="grid grid-cols-2 gap-2 w-full">
+                                <button type="button" onclick="window.__toggleFriends('${st.id}', 'positive')"
+                                    class="py-2.5 px-2 rounded-xl text-xs font-extrabold border btn-press ${friendsVal === 'positive' ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">תרומה לחברה (+1) ✓</button>
+                                <button type="button" onclick="window.__toggleFriends('${st.id}', 'negative')"
+                                    class="py-2.5 px-2 rounded-xl text-xs font-extrabold border btn-press ${friendsVal === 'negative' ? 'bg-red-600 text-white border-red-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">פגיעה חברתית (-1) ✗</button>
+                            </div>
+                        `;
+                    } else if (topic === 'lessons') {
+                        const val = rec.lessons || '';
+                        controlsHtml = `
+                            <div class="grid grid-cols-2 gap-2 w-full">
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', 'lessons', 'good')"
+                                    class="py-2.5 px-3 rounded-xl text-sm font-extrabold border btn-press ${val === 'good' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">טובה ✓</button>
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', 'lessons', 'disturbance')"
+                                    class="py-2.5 px-3 rounded-xl text-sm font-extrabold border btn-press ${val === 'disturbance' ? 'bg-red-600 text-white border-red-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">הפרעה ✗</button>
+                            </div>
+                        `;
+                    } else {
+                        const val = rec[topic] || '';
+                        controlsHtml = `
+                            <div class="grid grid-cols-2 gap-2 w-full">
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', '${topic}', 'yes')"
+                                    class="py-2.5 px-3 rounded-xl text-sm font-extrabold border btn-press ${val === 'yes' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">כן ✓</button>
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', '${topic}', 'no')"
+                                    class="py-2.5 px-3 rounded-xl text-sm font-extrabold border btn-press ${val === 'no' ? 'bg-red-600 text-white border-red-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'}">לא ✗</button>
+                            </div>
+                        `;
+                    }
+
+                    return `
+                        <div class="bg-white rounded-2xl p-3.5 shadow-xs border border-slate-200/90 flex flex-col gap-2.5">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-800 font-extrabold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+                                <span class="font-extrabold text-slate-900 text-sm sm:text-base truncate">${st.name}</span>
+                            </div>
+                            ${controlsHtml}
+                        </div>
+                    `;
+                }).join('');
+                return;
+            }
+
+            // תצוגה מאוחדת ונקייה לתלמידים (הכל במקום אחד - יומי + שבועי + חברותא ושיעורים)
+            if (isReadonly) {
+                container.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
+                const chavDayData = state.chavrutaRecords[state.dailyDate] || {};
+
+                container.innerHTML = filtered.map((st, idx) => {
+                    const rec = dayData[st.id] || {};
+                    const dormVal = weekDormData[st.id] || '';
+                    const friendsVal = weekFriendsData[st.id] || '';
+                    const chavRec = chavDayData[st.id] || {};
+                    const partnerName = chavRec.partner !== undefined ? chavRec.partner : (state.permanentPartners[st.id] || 'טרם הוגדר');
+                    const scoreInfo = calculateStudentScoreAndRank(st.id, state.dailyDate);
+
+                    const statusPill = (val, type = 'yesno') => {
+                        if (type === 'lessons') {
+                            if (val === 'good') return '<span class="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-200/70">טובה ✓</span>';
+                            if (val === 'disturbance') return '<span class="px-2.5 py-0.5 rounded-lg bg-red-50 text-red-700 font-bold text-xs border border-red-200/70">הפרעה</span>';
+                            return '<span class="text-slate-400 text-xs">—</span>';
+                        }
+                        if (val === 'yes') return '<span class="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-200/70">כן ✓</span>';
+                        if (val === 'no') return '<span class="px-2.5 py-0.5 rounded-lg bg-red-50 text-red-700 font-bold text-xs border border-red-200/70">לא</span>';
+                        return '<span class="text-slate-400 text-xs">—</span>';
+                    };
+
+                    const weeklyLabel = (v) => v === 'excellent' ? 'מעולה ✓' : (v === 'good' ? 'טובה' : (v === 'medium' ? 'בינונית' : '—'));
+                    const friendsLabel = (v) => v === 'positive' ? 'תרומה לחברה (+1) ✓' : (v === 'negative' ? 'פגיעה חברתית (-1)' : '—');
+
+                    return `
+                        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 ${scoreInfo.rank.cardAccent} flex flex-col justify-between gap-3">
+                            <!-- כותרת תלמיד -->
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 font-extrabold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+                                    <h3 class="font-extrabold text-slate-900 text-base truncate">${st.name}</h3>
+                                </div>
+                            </div>
+
+                            <!-- גרף מגמה גדול וברור לתלמיד -->
+                            ${buildStudentTrendSparkline(st.id, state.dailyDate, true).svgHtml}
+
+                            <!-- חלוקה ברורה: חודשי (עדיפות ראשית) מול שבועי -->
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="bg-gradient-to-br from-amber-50 to-orange-50/60 border border-amber-200/90 rounded-xl p-2.5 flex flex-col justify-between">
+                                    <div class="text-[11px] font-extrabold text-amber-900 flex items-center justify-between">
+                                        <span>מאזן חודשי</span>
+                                        <span>🏆</span>
+                                    </div>
+                                    <div class="text-lg font-black text-slate-900 mt-0.5">${scoreInfo.monthlyPoints} <span class="text-xs font-bold text-slate-600">נק'</span></div>
+                                    <span class="mt-1 inline-block text-[11px] font-extrabold px-2 py-0.5 rounded-md border ${scoreInfo.rank.badgeClass} text-center">
+                                        ${scoreInfo.rank.label}
+                                    </span>
+                                </div>
+
+                                <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-2.5 flex flex-col justify-between">
+                                    <div class="text-[11px] font-extrabold text-slate-600">סיכום שבועי</div>
+                                    <div class="text-lg font-black text-blue-900 mt-0.5">${scoreInfo.weeklyPoints}<span class="text-xs font-bold text-slate-400">/${scoreInfo.weeklyMax}</span></div>
+                                    <div class="mt-1 space-y-1 text-[10px] font-bold">
+                                        <div class="text-indigo-800 bg-indigo-50/80 px-1.5 py-0.5 rounded text-center truncate">פנימייה: ${weeklyLabel(dormVal)}</div>
+                                        <div class="text-teal-800 bg-teal-50/80 px-1.5 py-0.5 rounded text-center truncate">בין אדם לחברה: ${friendsLabel(friendsVal)}</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- פירוט יומי (א'-ה') -->
+                            <div class="space-y-1.5 text-xs">
+                                <div class="text-[11px] font-extrabold text-slate-400 px-1">פירוט יומי (${HEBREW_DAYS[parseDateStr(state.dailyDate).getDay()]})</div>
+                                <div class="flex items-center justify-between py-1 px-2 rounded-lg bg-slate-50/70">
+                                    <span class="font-semibold text-slate-600">1. תפילת שחרית</span>
+                                    ${statusPill(rec.shacharit)}
+                                </div>
+                                <div class="flex items-center justify-between py-1 px-2 rounded-lg bg-slate-50/70">
+                                    <span class="font-semibold text-slate-600">2. הפקדת טלפון בבוקר</span>
+                                    ${statusPill(rec.phoneMorning)}
+                                </div>
+                                <div class="flex items-center justify-between py-1 px-2 rounded-lg bg-slate-50/70">
+                                    <span class="font-semibold text-slate-600">3. התנהגות והשתתפות בשיעורים</span>
+                                    ${statusPill(rec.lessons, 'lessons')}
+                                </div>
+                                <div class="flex items-center justify-between py-1 px-2 rounded-lg bg-slate-50/70">
+                                    <span class="font-semibold text-slate-600">4. תפילת מנחה</span>
+                                    ${statusPill(rec.mincha)}
+                                </div>
+                                <div class="flex items-center justify-between py-1 px-2 rounded-lg bg-slate-50/70">
+                                    <span class="font-semibold text-slate-600">5. הפקדת טלפון בלילה</span>
+                                    ${statusPill(rec.phoneNight)}
+                                </div>
+                            </div>
+
+                            <!-- סיכום חברותא ושיעורים -->
+                            <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+                                <div class="bg-slate-50 rounded-xl p-2">
+                                    <div class="text-[11px] text-slate-400 font-medium">חברותא (${partnerName})</div>
+                                    <div class="font-extrabold text-slate-800 mt-0.5">${scoreInfo.weeklyChavrutaStatus}</div>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-2">
+                                    <div class="text-[11px] text-slate-400 font-medium">מסירת שיעור לשיעור (החודש)</div>
+                                    <div class="font-extrabold text-blue-800 mt-0.5">${scoreInfo.monthlyLessonsDelivered} שיעורים</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                return;
+            }
+
+            // מצב תצוגה מלאה למחנך ולמדריך - כפתורים גדולים וקרובים לצד ימין (נוחות מלאה לבוהן ימין)
+            container.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+
+            container.innerHTML = filtered.map((st, idx) => {
+                const rec = dayData[st.id] || {};
+                const dormVal = weekDormData[st.id] || '';
+                const friendsVal = weekFriendsData[st.id] || '';
+                const scoreInfo = calculateStudentScoreAndRank(st.id, state.dailyDate);
+
+                const renderYesNoRightThumb = (field, label) => {
+                    const val = rec[field] || '';
+                    return `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2 px-3 rounded-xl bg-slate-50/90 border border-slate-100">
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">${label}</span>
+                            <div class="flex items-center gap-2 self-start sm:self-auto">
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', '${field}', 'yes')"
+                                    class="min-w-[74px] py-2 px-3.5 rounded-xl text-xs sm:text-sm font-extrabold border btn-press ${val === 'yes' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">כן ✓</button>
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', '${field}', 'no')"
+                                    class="min-w-[74px] py-2 px-3.5 rounded-xl text-xs sm:text-sm font-extrabold border btn-press ${val === 'no' ? 'bg-red-600 text-white border-red-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">לא ✗</button>
+                            </div>
+                        </div>
+                    `;
+                };
+
+                const renderLessonsRightThumb = () => {
+                    const val = rec.lessons || '';
+                    return `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2 px-3 rounded-xl bg-slate-50/90 border border-slate-100">
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">3. התנהגות והשתתפות בשיעורים</span>
+                            <div class="flex items-center gap-2 self-start sm:self-auto">
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', 'lessons', 'good')"
+                                    class="min-w-[74px] py-2 px-3.5 rounded-xl text-xs sm:text-sm font-extrabold border btn-press ${val === 'good' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">טובה</button>
+                                <button type="button" onclick="window.__toggleDaily('${st.id}', 'lessons', 'disturbance')"
+                                    class="min-w-[74px] py-2 px-3.5 rounded-xl text-xs sm:text-sm font-extrabold border btn-press ${val === 'disturbance' ? 'bg-red-600 text-white border-red-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">הפרעה</button>
+                            </div>
+                        </div>
+                    `;
+                };
+
+                const renderDormRightThumb = () => {
+                    const val = dormVal;
+                    return `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2 px-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                            <div>
+                                <span class="text-xs sm:text-sm font-bold text-indigo-950">6. פנימייה</span>
+                                <span class="mr-1.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">שבועי</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 self-start sm:self-auto">
+                                <button type="button" onclick="window.__toggleDorm('${st.id}', 'medium')"
+                                    class="min-w-[62px] py-2 px-2.5 rounded-xl text-xs font-extrabold border btn-press ${val === 'medium' ? 'bg-amber-500 text-white border-amber-500 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">בינונית</button>
+                                <button type="button" onclick="window.__toggleDorm('${st.id}', 'good')"
+                                    class="min-w-[62px] py-2 px-2.5 rounded-xl text-xs font-extrabold border btn-press ${val === 'good' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">טובה</button>
+                                <button type="button" onclick="window.__toggleDorm('${st.id}', 'excellent')"
+                                    class="min-w-[62px] py-2 px-2.5 rounded-xl text-xs font-extrabold border btn-press ${val === 'excellent' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">מעולה</button>
+                            </div>
+                        </div>
+                    `;
+                };
+
+                const renderFriendsRightThumb = () => {
+                    const val = friendsVal;
+                    return `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2 px-3 rounded-xl bg-teal-50/60 border border-teal-100">
+                            <div>
+                                <span class="text-xs sm:text-sm font-bold text-teal-950">7. בין אדם לחברה (תרומה לחברה)</span>
+                                <span class="mr-1.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">שבועי</span>
+                            </div>
+                            <div class="flex items-center gap-2 self-start sm:self-auto">
+                                <button type="button" onclick="window.__toggleFriends('${st.id}', 'positive')"
+                                    class="min-w-[88px] py-2 px-3 rounded-xl text-xs font-extrabold border btn-press ${val === 'positive' ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">תרומה (+1) ✓</button>
+                                <button type="button" onclick="window.__toggleFriends('${st.id}', 'negative')"
+                                    class="min-w-[88px] py-2 px-3 rounded-xl text-xs font-extrabold border btn-press ${val === 'negative' ? 'bg-red-600 text-white border-red-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">פגיעה (-1) ✗</button>
+                            </div>
+                        </div>
+                    `;
+                };
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/90 ${scoreInfo.rank.cardAccent} flex flex-col gap-2.5">
+                        <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-7 h-7 rounded-xl bg-blue-50 text-blue-800 font-extrabold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="font-extrabold text-slate-900 text-base leading-tight truncate">${st.name}</h3>
+                                        ${buildStudentTrendSparkline(st.id, state.dailyDate).svgHtml}
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                        <span class="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200/80">
+                                            🏆 חודשי: ${scoreInfo.monthlyPoints} נק'
+                                        </span>
+                                        <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg border ${scoreInfo.rank.badgeClass}">
+                                            ${scoreInfo.rank.label}
+                                        </span>
+                                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">
+                                            שבועי: ${scoreInfo.weeklyPoints}/${scoreInfo.weeklyMax}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="copyStudentWhatsAppSummary('${st.id}')" title="העתק סיכום שבועי להורים לוואטסאפ"
+                                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold btn-press">
+                                וואטסאפ
+                            </button>
+                        </div>
+                        <div class="space-y-2">
+                            ${renderYesNoRightThumb('shacharit', '1. תפילת שחרית')}
+                            ${renderYesNoRightThumb('phoneMorning', '2. הפקדת טלפון בבוקר')}
+                            ${renderLessonsRightThumb()}
+                            ${renderYesNoRightThumb('mincha', '4. תפילת מנחה')}
+                            ${renderYesNoRightThumb('phoneNight', '5. הפקדת טלפון בלילה')}
+                            ${renderDormRightThumb()}
+                            ${renderFriendsRightThumb()}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.__toggleDaily = (studentId, field, value) => saveDailyField(state.dailyDate, studentId, field, value);
+        window.__toggleDorm = (studentId, value) => saveWeeklyDormField(state.dailyDate, studentId, value);
+        window.__toggleFriends = (studentId, value) => saveWeeklyFriendsField(state.dailyDate, studentId, value);
+
+        // ================= לשונית 2: חברותא ודבר תורה =================
+        window.onChavrutaDateChange = function(val) {
+            if (!val) return;
+            const d = parseDateStr(val);
+            if (d.getDay() === 5 || d.getDay() === 6) {
+                showToast('שבוע הפעילות הוא א\'–ה\' בלבד.', 'warn');
+                state.chavrutaDate = getValidSchoolDateStr(d);
+                document.getElementById('chavruta-date-picker').value = state.chavrutaDate;
+            } else {
+                state.chavrutaDate = val;
+            }
+            updateChavrutaHeader();
+            renderChavrutaList();
+        };
+
+        function updateChavrutaHeader() {
+            const d = parseDateStr(state.chavrutaDate);
+            document.getElementById('chavruta-day-label').textContent = HEBREW_DAYS[d.getDay()];
+        }
+
+        function getDvarTorahStatsForStudent(studentId, startStr, endStr) {
+            let count = 0;
+            let ratingSum = 0;
+            let ratingCount = 0;
+            Object.keys(state.chavrutaRecords).forEach(dateKey => {
+                if (startStr && dateKey < startStr) return;
+                if (endStr && dateKey > endStr) return;
+                const rec = state.chavrutaRecords[dateKey][studentId];
+                if (rec && rec.dvarTorah === 'yes') {
+                    count++;
+                    const r = Number(rec.dvarRating);
+                    if (r >= 1 && r <= 5) {
+                        ratingSum += r;
+                        ratingCount++;
+                    }
+                }
+            });
+            const avg = ratingCount > 0 ? (ratingSum / ratingCount).toFixed(1) : '—';
+            return { count, avg };
+        }
+
+        function renderChavrutaList() {
+            const container = document.getElementById('chavruta-students-container');
+            const query = (document.getElementById('chavruta-search').value || '').trim();
+            const filterDvar = document.getElementById('chavruta-filter-dvar').value;
+            const rangeStart = document.getElementById('chavruta-range-start').value;
+            const rangeEnd = document.getElementById('chavruta-range-end').value;
+            const isReadonly = (state.role === 'student');
+            const dateData = state.chavrutaRecords[state.chavrutaDate] || {};
+
+            let totalDeliveredStudents = 0;
+            STUDENTS.forEach(st => {
+                const stats = getDvarTorahStatsForStudent(st.id, rangeStart, rangeEnd);
+                if (stats.count > 0) totalDeliveredStudents++;
+            });
+            document.getElementById('chavruta-stats-summary').textContent = `מסרו דבר תורה בטווח: ${totalDeliveredStudents} מתוך ${STUDENTS.length} תלמידים`;
+
+            const filtered = STUDENTS.filter(st => {
+                const rec = dateData[st.id] || {};
+                const partner = rec.partner || state.permanentPartners[st.id] || '';
+                const matchesText = st.name.includes(query) || partner.includes(query);
+                if (!matchesText) return false;
+                const stats = getDvarTorahStatsForStudent(st.id, rangeStart, rangeEnd);
+                if (filterDvar === 'zero') return stats.count === 0;
+                if (filterDvar === 'one_plus') return stats.count >= 1;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 font-bold">לא נמצאו תלמידים בסינון הנוכחי.</div>`;
+                return;
+            }
+
+            const datalistOptions = STUDENTS.map(s => `<option value="${s.name}">`).join('');
+
+            container.innerHTML = filtered.map((st, idx) => {
+                const rec = dateData[st.id] || {};
+                const partnerVal = rec.partner !== undefined ? rec.partner : (state.permanentPartners[st.id] || '');
+                const att = rec.attendance || '';
+                const qual = rec.quality || '';
+                const dvar = rec.dvarTorah || '';
+                const rating = Number(rec.dvarRating) || 0;
+                const stats = getDvarTorahStatsForStudent(st.id, rangeStart, rangeEnd);
+
+                if (isReadonly) {
+                    const attBadge = att === 'yes' ? 'היה ✓' : (att === 'no' ? 'לא היה ✗' : '—');
+                    const qualMap = { bad: 'לא טוב', ok: 'מספק', excellent: 'מעולה' };
+                    const dvarBadge = dvar === 'yes' ? `מסר ✓ (רמה ${rating || '-'})` : (dvar === 'no' ? 'לא מסר' : '—');
+                    return `
+                        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200 space-y-2">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                                <span class="font-extrabold text-slate-900">${idx + 1}. ${st.name}</span>
+                                <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800">מסר: ${stats.count} | ממוצע: ${stats.avg}</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div class="bg-slate-50 p-2 rounded-xl"><span class="text-slate-500">חברותא:</span> <strong>${partnerVal || 'טרם הוגדר'}</strong></div>
+                                <div class="bg-slate-50 p-2 rounded-xl"><span class="text-slate-500">נוכחות:</span> <strong>${attBadge}</strong></div>
+                                <div class="bg-slate-50 p-2 rounded-xl"><span class="text-slate-500">איכות לימוד:</span> <strong>${qualMap[qual] || '—'}</strong></div>
+                                <div class="bg-slate-50 p-2 rounded-xl"><span class="text-slate-500">דבר תורה:</span> <strong>${dvarBadge}</strong></div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/90 space-y-3">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-xl bg-indigo-50 text-indigo-800 font-extrabold text-xs flex items-center justify-center">${idx + 1}</span>
+                                <h3 class="font-extrabold text-slate-900 text-base">${st.name}</h3>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-xs font-extrabold">
+                                <span class="px-2.5 py-1 rounded-lg ${stats.count > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">מסר: ${stats.count}</span>
+                                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800">ממוצע: ${stats.avg}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-xs font-bold text-slate-600 shrink-0">חברותא קבוע:</label>
+                            <input type="text" list="partners-list-${st.id}" value="${partnerVal.replace(/"/g, '&quot;')}"
+                                onchange="window.__saveChav('${st.id}', 'partner', this.value)"
+                                placeholder="בחר מהכיתה או הקלד שם..."
+                                class="w-full max-w-[230px] px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-blue-600">
+                            <datalist id="partners-list-${st.id}">${datalistOptions}</datalist>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                            <span class="text-xs font-bold text-slate-700">נוכחות בחברותא</span>
+                            <div class="flex gap-1.5">
+                                <button type="button" onclick="window.__saveChav('${st.id}', 'attendance', '${att === 'yes' ? '' : 'yes'}')"
+                                    class="px-3 py-1 rounded-lg text-xs font-extrabold border btn-press ${att === 'yes' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-300'}">היה</button>
+                                <button type="button" onclick="window.__saveChav('${st.id}', 'attendance', '${att === 'no' ? '' : 'no'}')"
+                                    class="px-3 py-1 rounded-lg text-xs font-extrabold border btn-press ${att === 'no' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-slate-600 border-slate-300'}">לא היה</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl">
+                            <span class="text-xs font-bold text-slate-700">התנהגות / איכות</span>
+                            <div class="flex gap-1">
+                                <button type="button" onclick="window.__saveChav('${st.id}', 'quality', '${qual === 'bad' ? '' : 'bad'}')"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-extrabold border btn-press ${qual === 'bad' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-slate-600 border-slate-300'}">לא טוב</button>
+                                <button type="button" onclick="window.__saveChav('${st.id}', 'quality', '${qual === 'ok' ? '' : 'ok'}')"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-extrabold border btn-press ${qual === 'ok' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-300'}">מספק</button>
+                                <button type="button" onclick="window.__saveChav('${st.id}', 'quality', '${qual === 'excellent' ? '' : 'excellent'}')"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-extrabold border btn-press ${qual === 'excellent' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-300'}">מעולה</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-blue-50/60 border border-blue-100 px-3 py-2 rounded-xl space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-blue-950">מסירת שיעור / דבר תורה לשיעור</span>
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="window.__saveChav('${st.id}', 'dvarTorah', '${dvar === 'yes' ? '' : 'yes'}')"
+                                        class="px-3 py-1 rounded-lg text-xs font-extrabold border btn-press ${dvar === 'yes' ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-600 border-slate-300'}">מסר ✓</button>
+                                    <button type="button" onclick="window.__saveChav('${st.id}', 'dvarTorah', '${dvar === 'no' ? '' : 'no'}')"
+                                        class="px-3 py-1 rounded-lg text-xs font-extrabold border btn-press ${dvar === 'no' ? 'bg-slate-600 text-white border-slate-600' : 'bg-white text-slate-600 border-slate-300'}">לא מסר</button>
+                                </div>
+                            </div>
+                            ${dvar === 'yes' ? `
+                                <div class="flex items-center justify-between pt-1 border-t border-blue-200/60">
+                                    <span class="text-xs font-bold text-blue-900">ציון רמה (1–5):</span>
+                                    <div class="flex gap-1">
+                                        ${[1, 2, 3, 4, 5].map(num => `
+                                            <button type="button" onclick="window.__saveChav('${st.id}', 'dvarRating', ${num})"
+                                                class="w-7 h-7 rounded-lg text-xs font-extrabold border btn-press ${rating === num ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300'}">${num}</button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.__saveChav = (studentId, field, value) => saveChavrutaField(state.chavrutaDate, studentId, field, value);
+
+        // ================= לשונית 3: סיכומים, רצף והדפסה =================
+        window.applySummaryPreset = function() {
+            const preset = document.getElementById('summary-period-preset').value;
+            const today = new Date();
+            let start = new Date();
+            let end = new Date(today);
+
+            if (preset === 'month_4w') {
+                const firstStart = getFirstRecordedSchoolDate();
+                start = parseDateStr(firstStart);
+                end = new Date(start);
+                end.setDate(start.getDate() + 25);
+            } else if (preset === 'week') {
+                const sunStr = getSundayOfWeek(getValidSchoolDateStr(today));
+                start = parseDateStr(sunStr);
+                end = new Date(start);
+                end.setDate(start.getDate() + 4);
+            } else if (preset === '30days') {
+                start.setDate(today.getDate() - 30);
+            } else if (preset === 'year') {
+                start = parseDateStr(getYearStartDateStr());
+            } else {
+                return;
+            }
+
+            document.getElementById('summary-start-date').value = formatDateStr(start);
+            document.getElementById('summary-end-date').value = formatDateStr(end);
+            renderSummarySection();
+        };
+
+        window.changeSequenceWeek = function(deltaDays) {
+            const d = parseDateStr(state.sequenceWeekSunday);
+            d.setDate(d.getDate() + deltaDays);
+            state.sequenceWeekSunday = formatDateStr(d);
+            renderSequenceTable();
+        };
+
+        function renderSummarySection() {
+            renderSequenceTable();
+            renderSummaryTable();
+        }
+
+        function renderSequenceTable() {
+            const weekDates = getWeekDatesArray(state.sequenceWeekSunday);
+            document.getElementById('sequence-week-label').textContent = `${formatHebrewDisplayDate(weekDates[0])} – ${formatHebrewDisplayDate(weekDates[4])}`;
+
+            const thead = document.getElementById('sequence-table-head');
+            thead.innerHTML = `
+                <th class="py-2.5 px-3 font-extrabold">תלמיד</th>
+                ${weekDates.map((dStr, i) => `
+                    <th class="py-2.5 px-2 font-extrabold text-center">
+                        <div>${HEBREW_DAYS[i]}</div>
+                        <div class="text-[11px] font-normal text-slate-500">${dStr.slice(8,10)}/${dStr.slice(5,7)}</div>
+                    </th>
+                `).join('')}
+            `;
+
+            const tbody = document.getElementById('sequence-table-body');
+            tbody.innerHTML = STUDENTS.map((st, idx) => {
+                const cells = weekDates.map(dStr => {
+                    const rec = (state.dailyRecords[dStr] && state.dailyRecords[dStr][st.id]) || {};
+                    const mark = (v, goodVal = 'yes') => v === goodVal ? '<span class="text-emerald-600 font-black">✓</span>' : (v ? '<span class="text-red-500 font-black">✗</span>' : '<span class="text-slate-300">·</span>');
+                    return `
+                        <td class="py-2 px-1.5 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200/70 text-xs" title="שחרית | טלפון בוקר | שיעורים | מנחה | טלפון לילה">
+                                ${mark(rec.shacharit)}
+                                ${mark(rec.phoneMorning)}
+                                ${mark(rec.lessons, 'good')}
+                                ${mark(rec.mincha)}
+                                ${mark(rec.phoneNight)}
+                            </span>
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="py-2 px-3 font-bold text-slate-800 whitespace-nowrap">${idx + 1}. ${st.name}</td>
+                        ${cells}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function computeStudentPeriodCounts(studentId, startStr, endStr) {
+            const counts = {
+                shacharitYes: 0, shacharitNo: 0,
+                phoneMorningYes: 0, phoneMorningNo: 0,
+                lessonsGood: 0, lessonsDisturbance: 0,
+                minchaYes: 0, minchaNo: 0,
+                phoneNightYes: 0, phoneNightNo: 0,
+                dormWeeks: 0,
+                friendsPos: 0, friendsNeg: 0,
+                chavrutaYes: 0, chavrutaNo: 0,
+                dvarYes: 0, dvarNo: 0,
+                dates: {
+                    shacharitYes: [], shacharitNo: [],
+                    phoneMorningYes: [], phoneMorningNo: [],
+                    lessonsGood: [], lessonsDisturbance: [],
+                    minchaYes: [], minchaNo: [],
+                    phoneNightYes: [], phoneNightNo: [],
+                    dormWeeks: [],
+                    friendsPos: [], friendsNeg: [],
+                    chavrutaYes: [], chavrutaNo: [],
+                    dvarYes: [], dvarNo: []
+                }
+            };
+
+            Object.keys(state.dailyRecords).sort().forEach(dStr => {
+                if (startStr && dStr < startStr) return;
+                if (endStr && dStr > endStr) return;
+                const rec = state.dailyRecords[dStr][studentId];
+                if (!rec) return;
+
+                if (rec.shacharit === 'yes') { counts.shacharitYes++; counts.dates.shacharitYes.push(dStr); }
+                else if (rec.shacharit === 'no') { counts.shacharitNo++; counts.dates.shacharitNo.push(dStr); }
+
+                if (rec.phoneMorning === 'yes') { counts.phoneMorningYes++; counts.dates.phoneMorningYes.push(dStr); }
+                else if (rec.phoneMorning === 'no') { counts.phoneMorningNo++; counts.dates.phoneMorningNo.push(dStr); }
+
+                if (rec.lessons === 'good') { counts.lessonsGood++; counts.dates.lessonsGood.push(dStr); }
+                else if (rec.lessons === 'disturbance') { counts.lessonsDisturbance++; counts.dates.lessonsDisturbance.push(dStr); }
+
+                if (rec.mincha === 'yes') { counts.minchaYes++; counts.dates.minchaYes.push(dStr); }
+                else if (rec.mincha === 'no') { counts.minchaNo++; counts.dates.minchaNo.push(dStr); }
+
+                if (rec.phoneNight === 'yes') { counts.phoneNightYes++; counts.dates.phoneNightYes.push(dStr); }
+                else if (rec.phoneNight === 'no') { counts.phoneNightNo++; counts.dates.phoneNightNo.push(dStr); }
+            });
+
+            Object.keys(state.weeklyDormRecords).sort().forEach(sunStr => {
+                if (startStr && sunStr < getSundayOfWeek(startStr)) return;
+                if (endStr && sunStr > endStr) return;
+                const val = state.weeklyDormRecords[sunStr][studentId];
+                if (val === 'medium' || val === 'good' || val === 'excellent') {
+                    const labelMap = { medium: 'בינונית', good: 'טובה', excellent: 'מעולה' };
+                    counts.dormWeeks++;
+                    counts.dates.dormWeeks.push(`${sunStr} (${labelMap[val]})`);
+                }
+            });
+
+            Object.keys(state.weeklyFriendsRecords).sort().forEach(sunStr => {
+                if (startStr && sunStr < getSundayOfWeek(startStr)) return;
+                if (endStr && sunStr > endStr) return;
+                const val = state.weeklyFriendsRecords[sunStr][studentId];
+                if (val === 'positive') {
+                    counts.friendsPos++;
+                    counts.dates.friendsPos.push(sunStr);
+                } else if (val === 'negative') {
+                    counts.friendsNeg++;
+                    counts.dates.friendsNeg.push(sunStr);
+                }
+            });
+
+            Object.keys(state.chavrutaRecords).sort().forEach(dStr => {
+                if (startStr && dStr < startStr) return;
+                if (endStr && dStr > endStr) return;
+                const rec = state.chavrutaRecords[dStr][studentId];
+                if (!rec) return;
+
+                if (rec.attendance === 'yes') { counts.chavrutaYes++; counts.dates.chavrutaYes.push(dStr); }
+                else if (rec.attendance === 'no') { counts.chavrutaNo++; counts.dates.chavrutaNo.push(dStr); }
+
+                if (rec.dvarTorah === 'yes') {
+                    counts.dvarYes++;
+                    counts.dates.dvarYes.push(`${dStr} (רמה ${rec.dvarRating || '-'})`);
+                } else if (rec.dvarTorah === 'no') {
+                    counts.dvarNo++;
+                    counts.dates.dvarNo.push(dStr);
+                }
+            });
+
+            return counts;
+        }
+
+        function renderSummaryTable() {
+            const tbody = document.getElementById('summary-table-body');
+            const query = (document.getElementById('summary-search').value || '').trim();
+            const startStr = document.getElementById('summary-start-date').value;
+            const endStr = document.getElementById('summary-end-date').value;
+
+            const filtered = STUDENTS.filter(s => s.name.includes(query));
+
+            tbody.innerHTML = filtered.map((st, idx) => {
+                const c = computeStudentPeriodCounts(st.id, startStr, endStr);
+                const scoreInfo = calculateStudentScoreAndRank(st.id, state.dailyDate, startStr, endStr);
+
+                const dualCell = (yesVal, noVal) => `
+                    <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                        <span class="font-extrabold text-emerald-700">${yesVal}</span>
+                        <span class="text-slate-300 mx-0.5">/</span>
+                        <span class="font-extrabold ${noVal > 0 ? 'text-red-600' : 'text-slate-400'}">${noVal}</span>
+                    </td>
+                `;
+
+                return `
+                    <tr class="hover:bg-blue-50/50 transition-colors">
+                        <td class="py-2.5 px-2 font-bold text-slate-500">${idx + 1}</td>
+                        <td class="py-2.5 px-2">
+                            <button type="button" onclick="openStudentModal('${st.id}')" class="font-extrabold text-blue-700 hover:underline text-right">
+                                ${st.name}
+                            </button>
+                        </td>
+                        <td class="py-2.5 px-2 text-center">
+                            <span class="inline-block px-2 py-0.5 rounded-lg text-xs font-extrabold border ${scoreInfo.rank.badgeClass}">
+                                ${scoreInfo.monthlyPoints} נק' • ${scoreInfo.rank.label}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-2 text-center font-extrabold text-indigo-800 bg-indigo-50/40">
+                            ${scoreInfo.yearlyPoints} נק'
+                        </td>
+                        ${dualCell(c.shacharitYes, c.shacharitNo)}
+                        ${dualCell(c.phoneMorningYes, c.phoneMorningNo)}
+                        ${dualCell(c.lessonsGood, c.lessonsDisturbance)}
+                        ${dualCell(c.minchaYes, c.minchaNo)}
+                        ${dualCell(c.phoneNightYes, c.phoneNightNo)}
+                        <td class="py-2.5 px-2 text-center font-bold text-indigo-700">${c.dormWeeks}</td>
+                        ${dualCell(c.friendsPos, c.friendsNeg)}
+                        ${dualCell(c.chavrutaYes, c.chavrutaNo)}
+                        ${dualCell(c.dvarYes, c.dvarNo)}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // חלון פירוט תאריכים לתלמיד (עם מעבר חודשי / שנתי מלא)
+        window.openStudentModal = function(studentId) {
+            state.modalStudentId = studentId;
+            state.modalScope = 'period';
+            renderStudentModalContent();
+            document.getElementById('student-details-modal').classList.remove('hidden');
+        };
+
+        window.switchModalScope = function(scope) {
+            state.modalScope = scope;
+            renderStudentModalContent();
+        };
+
+        function renderStudentModalContent() {
+            const studentId = state.modalStudentId;
+            const st = STUDENTS.find(s => s.id === studentId);
+            if (!st) return;
+
+            const btnPeriod = document.getElementById('modal-scope-period');
+            const btnYear = document.getElementById('modal-scope-year');
+
+            let startStr, endStr, scopeTitle;
+            if (state.modalScope === 'year') {
+                startStr = getYearStartDateStr();
+                endStr = getValidSchoolDateStr(new Date());
+                scopeTitle = `סיכום שנתי מלא (${formatHebrewDisplayDate(startStr)} עד ${formatHebrewDisplayDate(endStr)})`;
+                btnYear.className = 'px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-2xs';
+                btnPeriod.className = 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+            } else {
+                startStr = document.getElementById('summary-start-date').value;
+                endStr = document.getElementById('summary-end-date').value;
+                scopeTitle = `תקופה נבחרת (${formatHebrewDisplayDate(startStr)} עד ${formatHebrewDisplayDate(endStr)})`;
+                btnPeriod.className = 'px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-2xs';
+                btnYear.className = 'px-3 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+            }
+
+            const c = computeStudentPeriodCounts(studentId, startStr, endStr);
+            const scoreInfo = calculateStudentScoreAndRank(studentId, state.dailyDate, startStr, endStr);
+
+            document.getElementById('modal-student-name').textContent = `${st.name} (חברותא קבוע: ${state.permanentPartners[studentId] || 'לא הוגדר'})`;
+            document.getElementById('modal-student-range').textContent = `${scopeTitle} | ניקוד בתקופה: ${scoreInfo.monthlyPoints} נק' | ניקוד שנתי מצטבר: ${scoreInfo.yearlyPoints} נק'`;
+
+            const renderDualDatesBox = (title, yesLabel, yesArr, noLabel, noArr) => `
+                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
+                    <div class="font-extrabold text-slate-900">${title}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div class="bg-emerald-50/80 border border-emerald-200/70 p-2.5 rounded-xl">
+                            <div class="font-extrabold text-emerald-800 mb-1">${yesLabel}: ${yesArr.length} פעמים</div>
+                            <div class="text-emerald-900 leading-relaxed">${yesArr.length ? yesArr.map(d => formatHebrewDisplayDate(d.slice(0,10)) + d.slice(10)).join(' , ') : 'אין תאריכים'}</div>
+                        </div>
+                        <div class="bg-red-50/80 border border-red-200/70 p-2.5 rounded-xl">
+                            <div class="font-extrabold text-red-800 mb-1">${noLabel}: ${noArr.length} פעמים</div>
+                            <div class="text-red-900 leading-relaxed">${noArr.length ? noArr.map(d => formatHebrewDisplayDate(d)).join(' , ') : 'אין תאריכים'}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('modal-student-content').innerHTML = `
+                ${renderDualDatesBox('1. תפילת שחרית', 'התפלל (כן)', c.dates.shacharitYes, 'לא התפלל (לא)', c.dates.shacharitNo)}
+                ${renderDualDatesBox('2. הפקדת טלפון בבוקר', 'הפקיד (כן)', c.dates.phoneMorningYes, 'לא הפקיד (לא)', c.dates.phoneMorningNo)}
+                ${renderDualDatesBox('3. התנהגות והשתתפות בשיעורים', 'התנהגות טובה', c.dates.lessonsGood, 'הפרעה בשיעור', c.dates.lessonsDisturbance)}
+                ${renderDualDatesBox('4. תפילת מנחה', 'התפלל (כן)', c.dates.minchaYes, 'לא התפלל (לא)', c.dates.minchaNo)}
+                ${renderDualDatesBox('5. הפקדת טלפון בלילה', 'הפקיד (כן)', c.dates.phoneNightYes, 'לא הפקיד (לא)', c.dates.phoneNightNo)}
+                <div class="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-200/70">
+                    <div class="font-extrabold text-indigo-950 mb-1">6. פנימייה (שבועי): ${c.dormWeeks} שבועות</div>
+                    <div class="text-xs text-indigo-900 leading-relaxed">${c.dates.dormWeeks.length ? c.dates.dormWeeks.map(d => formatHebrewDisplayDate(d.slice(0,10)) + d.slice(10)).join(' , ') : 'אין רישומים'}</div>
+                </div>
+                ${renderDualDatesBox('7. בין אדם לחברה (תרומה לחברה – שבועי)', 'תרומה חיובית (+1)', c.dates.friendsPos, 'פגיעה חברתית (-1)', c.dates.friendsNeg)}
+                ${renderDualDatesBox('8. חברותא', 'היה בחברותא', c.dates.chavrutaYes, 'לא היה בחברותא', c.dates.chavrutaNo)}
+                ${renderDualDatesBox('9. מסירת שיעור / דבר תורה לשיעור', 'מסר שיעור', c.dates.dvarYes, 'לא מסר', c.dates.dvarNo)}
+            `;
+        }
+
+        window.closeStudentModal = function() {
+            document.getElementById('student-details-modal').classList.add('hidden');
+        };
+
+        // ייצוא לאקסל (CSV תקין בעברית עם BOM)
+        window.exportSummaryCSV = function() {
+            const startStr = document.getElementById('summary-start-date').value;
+            const endStr = document.getElementById('summary-end-date').value;
+
+            const headers = [
+                'מספר', 'שם התלמיד', 'ניקוד חודשי', 'דרגה חודשית', 'ניקוד שנתי מצטבר',
+                'שחרית (כן)', 'שחרית (לא)',
+                'הפקדת טלפון בבוקר (כן)', 'הפקדת טלפון בבוקר (לא)',
+                'שיעורים (טובה)', 'שיעורים (הפרעה)',
+                'מנחה (כן)', 'מנחה (לא)',
+                'הפקדת טלפון בלילה (כן)', 'הפקדת טלפון בלילה (לא)',
+                'פנימייה (שבועות)',
+                'בין אדם לחברה (+1)', 'בין אדם לחברה (-1)',
+                'חברותא (היה)', 'חברותא (לא היה)', 'חברותא קבוע',
+                'מסירת שיעור לשיעור (מסר)', 'מסירת שיעור לשיעור (לא מסר)'
+            ];
+
+            const rows = STUDENTS.map((st, idx) => {
+                const c = computeStudentPeriodCounts(st.id, startStr, endStr);
+                const scoreInfo = calculateStudentScoreAndRank(st.id, state.dailyDate, startStr, endStr);
+                return [
+                    idx + 1,
+                    `"${st.name}"`,
+                    scoreInfo.monthlyPoints,
+                    `"${scoreInfo.rank.label}"`,
+                    scoreInfo.yearlyPoints,
+                    c.shacharitYes, c.shacharitNo,
+                    c.phoneMorningYes, c.phoneMorningNo,
+                    c.lessonsGood, c.lessonsDisturbance,
+                    c.minchaYes, c.minchaNo,
+                    c.phoneNightYes, c.phoneNightNo,
+                    c.dormWeeks,
+                    c.friendsPos, c.friendsNeg,
+                    c.chavrutaYes, c.chavrutaNo,
+                    `"${state.permanentPartners[st.id] || ''}"`,
+                    c.dvarYes, c.dvarNo
+                ].join(',');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `סיכום_כיתה_ט1_${startStr}_עד_${endStr}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('קובץ האקסל (CSV) הורד בהצלחה!');
+        };
+
+        // הדפסה ותצוגה מקדימה לדף A4
+        window.openPrintPreview = function(type) {
+            state.printType = type;
+            state.printScope = 'period';
+            updatePrintScopeButtons();
+            renderPrintContent();
+            document.getElementById('print-preview-modal').classList.remove('hidden');
+        };
+
+        window.setPrintScope = function(scope) {
+            state.printScope = scope;
+            updatePrintScopeButtons();
+            renderPrintContent();
+        };
+
+        function updatePrintScopeButtons() {
+            ['period', 'week', 'year'].forEach(sc => {
+                const btn = document.getElementById(`print-scope-${sc}`);
+                if (!btn) return;
+                if (sc === state.printScope) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-2xs';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-700';
+                }
+            });
+        }
+
+        function renderPrintContent() {
+            const area = document.getElementById('print-area');
+            const todayStr = getValidSchoolDateStr(new Date());
+
+            if (state.printType === 'chavruta') {
+                const startStr = document.getElementById('chavruta-range-start').value;
+                const endStr = document.getElementById('chavruta-range-end').value;
+                area.innerHTML = `
+                    <div class="text-center border-b-2 border-slate-800 pb-4 mb-6">
+                        <h1 class="text-2xl font-black">זמנים, תפילות וחברותות – כיתה ט'1 תשפ"ז</h1>
+                        <h2 class="text-lg font-bold text-slate-700 mt-1">דוח ריכוז חברותות ודברי תורה (${formatHebrewDisplayDate(startStr)} עד ${formatHebrewDisplayDate(endStr)})</h2>
+                    </div>
+                    <table class="w-full text-right border-collapse border border-slate-400 text-xs">
+                        <thead>
+                            <tr class="bg-slate-200">
+                                <th class="border border-slate-400 p-2">#</th>
+                                <th class="border border-slate-400 p-2">שם התלמיד</th>
+                                <th class="border border-slate-400 p-2">חברותא קבוע</th>
+                                <th class="border border-slate-400 p-2 text-center">מסר דבר תורה (פעמים)</th>
+                                <th class="border border-slate-400 p-2 text-center">ממוצע רמה (1–5)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${STUDENTS.map((st, idx) => {
+                                const stats = getDvarTorahStatsForStudent(st.id, startStr, endStr);
+                                return `
+                                    <tr>
+                                        <td class="border border-slate-400 p-1.5">${idx + 1}</td>
+                                        <td class="border border-slate-400 p-1.5 font-bold">${st.name}</td>
+                                        <td class="border border-slate-400 p-1.5">${state.permanentPartners[st.id] || '—'}</td>
+                                        <td class="border border-slate-400 p-1.5 text-center font-bold">${stats.count}</td>
+                                        <td class="border border-slate-400 p-1.5 text-center">${stats.avg}</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } else {
+                let startStr, endStr, scopeTitle;
+                if (state.printScope === 'week') {
+                    const weekDates = getWeekDatesArray(state.sequenceWeekSunday);
+                    startStr = weekDates[0];
+                    endStr = weekDates[4];
+                    scopeTitle = `דוח שבועי (${formatHebrewDisplayDate(startStr)} עד ${formatHebrewDisplayDate(endStr)})`;
+                } else if (state.printScope === 'year') {
+                    startStr = getYearStartDateStr();
+                    endStr = todayStr;
+                    scopeTitle = `דוח שנתי מלא (${formatHebrewDisplayDate(startStr)} עד ${formatHebrewDisplayDate(endStr)})`;
+                } else {
+                    startStr = document.getElementById('summary-start-date').value;
+                    endStr = document.getElementById('summary-end-date').value;
+                    scopeTitle = `דוח תקופה נבחרת (${formatHebrewDisplayDate(startStr)} עד ${formatHebrewDisplayDate(endStr)})`;
+                }
+
+                area.innerHTML = `
+                    <div class="text-center border-b-2 border-slate-800 pb-4 mb-6">
+                        <h1 class="text-2xl font-black">זמנים, תפילות וחברותות – כיתה ט'1 תשפ"ז</h1>
+                        <h2 class="text-lg font-bold text-slate-700 mt-1">${scopeTitle}</h2>
+                    </div>
+                    <table class="w-full text-right border-collapse border border-slate-400 text-[11px]">
+                        <thead>
+                            <tr class="bg-slate-200">
+                                <th class="border border-slate-400 p-1.5">#</th>
+                                <th class="border border-slate-400 p-1.5">שם התלמיד</th>
+                                <th class="border border-slate-400 p-1.5 text-center">חודשי / דרגה</th>
+                                <th class="border border-slate-400 p-1.5 text-center">שנתי</th>
+                                <th class="border border-slate-400 p-1.5 text-center">שחרית (✓/✗)</th>
+                                <th class="border border-slate-400 p-1.5 text-center">הפקדת טלפון בבוקר (✓/✗)</th>
+                                <th class="border border-slate-400 p-1.5 text-center">שיעורים (✓/✗)</th>
+                                <th class="border border-slate-400 p-1.5 text-center">מנחה (✓/✗)</th>
+                                <th class="border border-slate-400 p-1.5 text-center">הפקדת טלפון בלילה (✓/✗)</th>
+                                <th class="border border-slate-400 p-1.5 text-center">פנימייה</th>
+                                <th class="border border-slate-400 p-1.5 text-center">בין אדם לחברה (+1/-1)</th>
+                                <th class="border border-slate-400 p-1.5 text-center">חברותא (✓/✗)</th>
+                                <th class="border border-slate-400 p-1.5 text-center">מסירת שיעור לשיעור (✓/✗)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${STUDENTS.map((st, idx) => {
+                                const c = computeStudentPeriodCounts(st.id, startStr, endStr);
+                                const scoreInfo = calculateStudentScoreAndRank(st.id, state.dailyDate, startStr, endStr);
+                                return `
+                                    <tr>
+                                        <td class="border border-slate-400 p-1">${idx + 1}</td>
+                                        <td class="border border-slate-400 p-1 font-bold">${st.name}</td>
+                                        <td class="border border-slate-400 p-1 text-center font-bold">${scoreInfo.monthlyPoints} (${scoreInfo.rank.label})</td>
+                                        <td class="border border-slate-400 p-1 text-center font-bold">${scoreInfo.yearlyPoints}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.shacharitYes} / ${c.shacharitNo}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.phoneMorningYes} / ${c.phoneMorningNo}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.lessonsGood} / ${c.lessonsDisturbance}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.minchaYes} / ${c.minchaNo}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.phoneNightYes} / ${c.phoneNightNo}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.dormWeeks}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.friendsPos} / ${c.friendsNeg}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.chavrutaYes} / ${c.chavrutaNo}</td>
+                                        <td class="border border-slate-400 p-1 text-center">${c.dvarYes} / ${c.dvarNo}</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                `;
+            }
+        }
+
+        window.closePrintPreview = function() {
+            document.getElementById('print-preview-modal').classList.add('hidden');
+        };
+
+        window.downloadPrintableHTML = async function() {
+            const content = document.getElementById('print-area').innerHTML;
+            const fullHtml = `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>דוח כיתה ט'1 תשפ"ז</title><style>body{font-family:Arial,sans-serif;padding:16px;direction:rtl}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #666;padding:6px;text-align:right}th{background:#eee}</style></head><body>${content}</body></html>`;
+            const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+            const fileName = `דוח_כיתה_ט1_תשפז.html`;
+
+            try {
+                const file = new File([blob], fileName, { type: 'text/html' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'דוח כיתה ט\'1 תשפ"ז'
+                    });
+                    return;
+                }
+            } catch (e) {
+                // ממשיך להורדה רגילה אם השיתוף בוטל או אינו נתמך
+            }
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.target = '_blank';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            showToast('הדוח נשמר! בדוק בתיקיית ההורדות במכשיר.');
+        };
+
+        // פונקציות עזר לתאריכים והתראות מערכת
+        function formatDateStr(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function parseDateStr(str) {
+            if (!str) return new Date();
+            const [y, m, d] = str.split('-').map(Number);
+            return new Date(y, m - 1, d, 12, 0, 0);
+        }
+
+        function getValidSchoolDateStr(dateObj) {
+            const d = new Date(dateObj);
+            if (d.getDay() === 5) d.setDate(d.getDate() - 1);
+            else if (d.getDay() === 6) d.setDate(d.getDate() - 2);
+            return formatDateStr(d);
+        }
+
+        function getSundayOfWeek(dateStr) {
+            const d = parseDateStr(dateStr);
+            d.setDate(d.getDate() - d.getDay());
+            return formatDateStr(d);
+        }
+
+        function getWeekDatesArray(sundayStr) {
+            const arr = [];
+            const start = parseDateStr(sundayStr);
+            for (let i = 0; i < 5; i++) {
+                const cur = new Date(start);
+                cur.setDate(start.getDate() + i);
+                arr.push(formatDateStr(cur));
+            }
+            return arr;
+        }
+
+        function formatHebrewDisplayDate(dateStr) {
+            if (!dateStr || dateStr.length < 10) return dateStr || '';
+            return `${dateStr.slice(8, 10)}/${dateStr.slice(5, 7)}/${dateStr.slice(0, 4)}`;
+        }
+
+        function getFirstRecordedSchoolDate() {
+            const allDates = [
+                ...Object.keys(state.dailyRecords),
+                ...Object.keys(state.chavrutaRecords),
+                ...Object.keys(state.weeklyDormRecords),
+                ...Object.keys(state.weeklyFriendsRecords)
+            ].filter(Boolean).sort();
+            if (allDates.length > 0) return allDates[0];
+            return getSundayOfWeek(getValidSchoolDateStr(new Date()));
+        }
+
+        function getYearStartDateStr() {
+            const now = new Date();
+            const year = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+            return `${year}-09-01`;
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-red-600 text-white'
+                : (type === 'warn' ? 'bg-amber-500 text-white' : 'bg-slate-900 text-white');
+            toast.className = `${colors} px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-bold transition-all duration-300 opacity-0 translate-y-2`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            });
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // הפעלה ראשונית
+        window.addEventListener('DOMContentLoaded', () => {
+            initFirebase();
+        });
+    </script>
+
+</body></html>
