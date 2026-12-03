@@ -468,9 +468,38 @@
 
     <!-- לוגיקה וסנכרון לענן -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
+
+        // ===== חיבור ל-Supabase =====
+        // הכנס כאן את כתובת הפרויקט ואת ה-anon / publishable key (Project Settings → API)
+        const SUPABASE_URL = '';
+        const SUPABASE_ANON_KEY = '';
+
+        // שכבת תאימות: מימוש doc / setDoc / collection / onSnapshot מעל טבלת docs ב-Supabase
+        const collection = (db, ...path) => ({ col: path[path.length - 1] });
+        const doc = (db, ...path) => ({ col: path[path.length - 2], id: path[path.length - 1] });
+        async function setDoc(ref, data) {
+            const { error } = await state.db.rpc('merge_doc', { p_col: ref.col, p_id: ref.id, p_patch: data });
+            if (error) throw error;
+        }
+        function onSnapshot(colRef, _opts, onNext, onError) {
+            const docsMap = {};
+            const emit = () => onNext({
+                forEach: (fn) => Object.entries(docsMap).forEach(([id, data]) => fn({ id, data: () => data }))
+            });
+            state.db.from('docs').select('id, data').eq('col', colRef.col).then(({ data, error }) => {
+                if (error) { onError && onError(error); return; }
+                (data || []).forEach(r => { docsMap[r.id] = r.data || {}; });
+                emit();
+            });
+            state.db.channel('docs-' + colRef.col)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.' + colRef.col }, (payload) => {
+                    if (payload.eventType === 'DELETE') return;
+                    docsMap[payload.new.id] = payload.new.data || {};
+                    emit();
+                })
+                .subscribe((status, err) => { if (err) onError && onError(err); });
+        }
 
         // 32 תלמידי כיתה ט'1 תשפ"ז ממוינים לפי א'-ב' עם מזהים קבועים
         const STUDENTS = [
@@ -537,41 +566,22 @@
             appId: typeof __app_id !== 'undefined' ? __app_id : 'kita-t1-5787'
         };
 
-        // הכנס כאן את מפתחות ה-Firebase שלך כשאתה מעלה ל-GitHub (אם ריק - יעבוד אוטומטית בסביבת הצ'אט)
-        const GITHUB_FIREBASE_CONFIG = null;
-
-        // אתחול Firebase וסנכרון Multi-Device בזמן אמת
+        // אתחול Supabase וסנכרון Multi-Device בזמן אמת
         async function initFirebase() {
             updateNetworkStatusUI();
             window.addEventListener('online', updateNetworkStatusUI);
             window.addEventListener('offline', updateNetworkStatusUI);
 
+            if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+                document.getElementById('sync-status').innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> מצב מקומי (ממתין להגדרת ענן)';
+                return;
+            }
             try {
-                let firebaseConfig = GITHUB_FIREBASE_CONFIG;
-                if (!firebaseConfig && typeof __firebase_config !== 'undefined') {
-                    firebaseConfig = JSON.parse(__firebase_config);
-                }
-
-                if (!firebaseConfig || !firebaseConfig.apiKey) {
-                    document.getElementById('sync-status').innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> מצב מקומי (ממתין להגדרת ענן)';
-                    return;
-                }
-
-                const app = initializeApp(firebaseConfig);
-                const auth = getAuth(app);
-                state.db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    state.user = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    state.user = cred.user;
-                }
-
+                state.db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                state.user = { anonymous: true };
                 startRealtimeListeners();
             } catch (err) {
-                console.error('Firebase init error:', err);
+                console.error('Supabase init error:', err);
                 document.getElementById('sync-status').innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span> שגיאת חיבור לענן';
             }
         }
