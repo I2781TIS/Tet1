@@ -55,9 +55,16 @@
   .menu div { padding: 7px 10px; color: #1e293b; }
   .menu .hl { background: #fef3c7; font-weight: 700; margin: 2px 4px; }
 
-  .dialog { position: absolute; z-index: 2; left: 12px; right: 12px; top: 120px; background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 12px; text-align: right; }
+  .dialog { position: absolute; z-index: 2; left: 12px; right: 12px; top: 90px; background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 12px; text-align: right; }
   .dialog .row { display: flex; align-items: center; gap: 8px; margin: 8px 0 14px; }
   .dialog .row img { width: 34px; height: 34px; border-radius: 8px; }
+  .dialog .opts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .dialog .opt { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; font-weight: 700; }
+  .dialog .opt.hl { background: #fef3c7; }
+  .dialog .opt.off { color: #94a3b8; }
+  .dialog .opt .tag { margin-right: auto; font-size: 11px; }
+  .dialog .radio { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #94a3b8; flex: none; }
+  .dialog .radio.on { border-color: #1d4ed8; background: radial-gradient(#1d4ed8 45%, transparent 50%); }
   .dialog .btns { display: flex; gap: 8px; justify-content: flex-start; }
   .dialog .btns span { padding: 6px 12px; border-radius: 999px; font-weight: 700; color: #1d4ed8; }
   .dialog .btns .primary { background: #1d4ed8; color: #fff; }
@@ -137,17 +144,23 @@
 
     <div class="step">
       <div>
-        <h2><span class="num">3</span>מאשרים: "התקנה"</h2>
-        <p>יופיע חלון קטן. לוחצים <b>"התקנה"</b> (או <b>"הוספה"</b>).</p>
+        <h2><span class="num">3</span>בוחרים "התקנה"</h2>
+        <p>יופיע חלון קטן. אם יש שתי אפשרויות, בוחרים <b>"התקנה"</b> ולא "יצירת קיצור דרך".</p>
+        <p style="margin-top:8px">✅ <b>התקנה</b>: נפתח כמו אפליקציה אמיתית, במסך מלא, ומופיע גם ברשימת האפליקציות.<br>❌ <b>קיצור דרך</b>: רק פותח את האתר בתוך Chrome, עם שורת הכתובת.</p>
+        <p style="margin-top:8px">אם יש רק כפתור אחד, <b>"התקנה"</b> או <b>"הוספה"</b>, לוחצים עליו.</p>
       </div>
       <div class="phone"><div class="screen dim">
         <div class="status"></div>
         <div class="bar"><span class="ico">⌂</span><span class="url">i2781tis.github.io/Tet1</span><span class="ico">⋮</span></div>
         <div class="site"></div>
         <div class="dialog">
-          <b>להתקין את האפליקציה?</b>
+          <b>הוספה למסך הבית</b>
           <div class="row"><img src="icons/icon-192.png" alt=""><div><b>ט'1</b><br><span style="color:#64748b">i2781tis.github.io</span></div></div>
-          <div class="btns"><span class="primary hl">התקנה</span><span>ביטול</span></div>
+          <div class="opts">
+            <div class="opt hl"><span class="radio on"></span>התקנה <span class="tag">✅</span></div>
+            <div class="opt off"><span class="radio"></span>יצירת קיצור דרך <span class="tag">❌</span></div>
+          </div>
+          <div class="btns"><span class="primary">התקנה</span><span>ביטול</span></div>
         </div>
       </div></div>
     </div>
