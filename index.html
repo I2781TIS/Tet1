@@ -479,7 +479,7 @@
         const collection = (db, ...path) => ({ col: path[path.length - 1] });
         const doc = (db, ...path) => ({ col: path[path.length - 2], id: path[path.length - 1] });
         async function setDoc(ref, data) {
-            const { error } = await state.db.rpc('merge_doc', { p_col: ref.col, p_id: ref.id, p_patch: data });
+            const { error } = await state.db.rpc('tet1_merge_doc', { p_col: ref.col, p_id: ref.id, p_patch: data });
             if (error) throw error;
         }
         function onSnapshot(colRef, _opts, onNext, onError) {
@@ -487,13 +487,13 @@
             const emit = () => onNext({
                 forEach: (fn) => Object.entries(docsMap).forEach(([id, data]) => fn({ id, data: () => data }))
             });
-            state.db.from('docs').select('id, data').eq('col', colRef.col).then(({ data, error }) => {
+            state.db.from('tet1_docs').select('id, data').eq('col', colRef.col).then(({ data, error }) => {
                 if (error) { onError && onError(error); return; }
                 (data || []).forEach(r => { docsMap[r.id] = r.data || {}; });
                 emit();
             });
-            state.db.channel('docs-' + colRef.col)
-                .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'col=eq.' + colRef.col }, (payload) => {
+            state.db.channel('tet1-docs-' + colRef.col)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'tet1_docs', filter: 'col=eq.' + colRef.col }, (payload) => {
                     if (payload.eventType === 'DELETE') return;
                     docsMap[payload.new.id] = payload.new.data || {};
                     emit();
