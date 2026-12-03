@@ -1351,6 +1351,21 @@
             };
         }
 
+        // חיפוש שם גמיש: לא משנה הסדר (שם פרטי/משפחה), רווחים, גרשיים, ניקוד או אותיות סופיות
+        function normalizeName(str) {
+            return String(str || '')
+                .replace(/[\u0591-\u05C7]/g, '')
+                .replace(/['"׳״`\-.]/g, ' ')
+                .replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ')
+                .toLowerCase().replace(/\s+/g, ' ').trim();
+        }
+        function nameMatches(name, query) {
+            const words = normalizeName(query).split(' ').filter(Boolean);
+            if (words.length === 0) return true;
+            const n = normalizeName(name);
+            return words.every(w => n.includes(w));
+        }
+
         function renderDailyList() {
             const container = document.getElementById('daily-students-container');
             const query = (document.getElementById('daily-search').value || '').trim();
@@ -1360,7 +1375,7 @@
             const weekDormData = state.weeklyDormRecords[sundayStr] || {};
             const weekFriendsData = state.weeklyFriendsRecords[sundayStr] || {};
 
-            const filtered = STUDENTS.filter(s => s.name.includes(query));
+            const filtered = STUDENTS.filter(s => nameMatches(s.name, query));
             if (filtered.length === 0) {
                 container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 font-bold">לא נמצאו תלמידים התואמים לחיפוש.</div>`;
                 return;
@@ -1720,7 +1735,7 @@
             const filtered = STUDENTS.filter(st => {
                 const rec = dateData[st.id] || {};
                 const partner = rec.partner || state.permanentPartners[st.id] || '';
-                const matchesText = st.name.includes(query) || partner.includes(query);
+                const matchesText = nameMatches(st.name, query) || nameMatches(partner, query);
                 if (!matchesText) return false;
                 const stats = getDvarTorahStatsForStudent(st.id, rangeStart, rangeEnd);
                 if (filterDvar === 'zero') return stats.count === 0;
@@ -2018,7 +2033,7 @@
             const startStr = document.getElementById('summary-start-date').value;
             const endStr = document.getElementById('summary-end-date').value;
 
-            const filtered = STUDENTS.filter(s => s.name.includes(query));
+            const filtered = STUDENTS.filter(s => nameMatches(s.name, query));
 
             tbody.innerHTML = filtered.map((st, idx) => {
                 const c = computeStudentPeriodCounts(st.id, startStr, endStr);
@@ -2444,6 +2459,9 @@
         window.addEventListener('DOMContentLoaded', () => {
             initFirebase();
         });
+
+        // פונקציות שנקראות מתוך onclick / oninput ב-HTML צריכות להיות גלובליות
+        Object.assign(window, { renderDailyList, renderChavrutaList, renderSummaryTable, renderSummarySection });
 
         // התקנה כאפליקציה (PWA)
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
