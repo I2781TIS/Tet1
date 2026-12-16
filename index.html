@@ -235,7 +235,10 @@
                                 סימון מהיר לפי נושא
                             </button>
                         </div>
-                        <span class="text-xs font-medium text-slate-500">ניתן לחזור לכל תאריך עבר ולתקן או למחוק סימון בלחיצה חוזרת</span>
+                        <div class="flex items-center gap-2">
+                            <span id="daily-mode-hint" class="text-xs font-medium text-slate-500">ניתן לחזור לכל תאריך עבר ולתקן או למחוק סימון בלחיצה חוזרת</span>
+                            <button type="button" id="btn-change-log" onclick="openChangeLog()" class="hidden shrink-0 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs">📝 יומן שינויים של אחראים</button>
+                        </div>
                     </div>
 
                     <div id="topic-selector-bar" class="hidden flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
@@ -599,13 +602,24 @@
                     <button type="button" onclick="addStudent()" class="shrink-0 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">הוסף תלמיד</button>
                 </div>
                 <div id="roster-result" class="hidden text-center text-sm font-bold rounded-xl px-3 py-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200"></div>
-                <p class="text-[11px] text-slate-500">"קוד חדש" יוצר קוד כניסה חדש ומבטל את הקודם. הקוד מוצג פעם אחת בלבד.</p>
+                <p class="text-[11px] text-slate-500">"קוד חדש" יוצר קוד כניסה חדש ומבטל את הקודם. הקוד מוצג פעם אחת בלבד.<br>"★ אחראי" – התלמיד יכול לסמן לכל הכיתה תפילות והתנהגות בשיעור, וכל שינוי שלו נרשם ביומן.</p>
                 <div id="roster-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
                 <div id="roster-removed-wrap" class="hidden">
                     <div class="text-xs font-extrabold text-slate-500 mb-1">תלמידים שהוסרו</div>
                     <div id="roster-removed" class="divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- יומן שינויים של תלמידים אחראים -->
+    <div id="change-log-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900">📝 יומן שינויים של תלמידים אחראים</h3>
+                <button type="button" onclick="closeChangeLog()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div id="change-log-list" class="p-4 overflow-y-auto space-y-2 text-sm"></div>
         </div>
     </div>
 
@@ -862,13 +876,18 @@
         }
 
         async function saveDailyField(dateStr, studentId, field, value) {
-            if (state.role === 'student') return;
+            if (state.role === 'student') {
+                if (state.studentEditor && EDITOR_FIELDS.includes(field)) return saveDailyFieldAsEditor(dateStr, studentId, field, value);
+                return;
+            }
             if (!state.dailyRecords[dateStr]) state.dailyRecords[dateStr] = {};
             if (!state.dailyRecords[dateStr][studentId]) state.dailyRecords[dateStr][studentId] = {};
 
             const currentVal = state.dailyRecords[dateStr][studentId][field];
             const nextVal = (currentVal === value) ? '' : value;
             state.dailyRecords[dateStr][studentId][field] = nextVal;
+            const recBy = state.dailyRecords[dateStr][studentId]._by;
+            if (recBy) recBy[field] = '';
             renderDailyList();
 
             if (!state.db || !state.user) return;
@@ -878,7 +897,8 @@
                     date: dateStr,
                     students: {
                         [studentId]: {
-                            [field]: nextVal
+                            [field]: nextVal,
+                            _by: { [field]: '' }
                         }
                     }
                 }, { merge: true });
@@ -1135,6 +1155,11 @@
                 if (!sid || !STUDENTS.some(s => s.id === sid)) { showErr('קוד שגוי. נסה שנית.'); return; }
                 try { localStorage.setItem(STUDENT_KEY, sid); } catch (e) {}
                 document.getElementById('student-code').value = '';
+                let isEditor = false;
+                try { const r = await state.db.rpc('tet1_student_is_editor', { p_code: code }); isEditor = r.data === true; } catch (e) {}
+                try { if (isEditor) localStorage.setItem(EDITOR_CODE_KEY, code); else localStorage.removeItem(EDITOR_CODE_KEY); } catch (e) {}
+                state.studentEditor = isEditor;
+                state.studentCode = isEditor ? code : null;
                 enterStudent(sid);
             } catch (e) {
                 console.error('Student login error:', e);
@@ -1152,7 +1177,21 @@
             if (state.role) return;
             let sid = null;
             try { sid = localStorage.getItem(STUDENT_KEY); } catch (e) {}
-            if (sid && STUDENTS.some(s => s.id === sid)) enterStudent(sid);
+            if (sid && STUDENTS.some(s => s.id === sid)) {
+                enterStudent(sid);
+                let code = null;
+                try { code = localStorage.getItem(EDITOR_CODE_KEY); } catch (e) {}
+                if (code && state.db) {
+                    state.db.rpc('tet1_student_is_editor', { p_code: code }).then(({ data }) => {
+                        if (state.role !== 'student' || state.studentId !== sid) return;
+                        state.studentEditor = data === true;
+                        state.studentCode = state.studentEditor ? code : null;
+                        if (!state.studentEditor) { try { localStorage.removeItem(EDITOR_CODE_KEY); } catch (e) {} }
+                        applyEditorUI();
+                        renderDailyList();
+                    });
+                }
+            }
         }
 
         function enterSystem(role) {
@@ -1189,6 +1228,7 @@
                 dailyModeBar.classList.add('hidden');
                 state.dailyViewMode = 'students';
             }
+            applyEditorUI();
 
             initDatesUI();
             switchTab('daily');
@@ -1196,12 +1236,14 @@
 
         window.logout = function() {
             if (state.role === 'teacher' && state.db) { state.db.auth.signOut(); setTeacherLoginAt(0); }
-            if (state.role === 'student') { try { localStorage.removeItem(STUDENT_KEY); } catch (e) {} }
+            if (state.role === 'student') { try { localStorage.removeItem(STUDENT_KEY); localStorage.removeItem(EDITOR_CODE_KEY); } catch (e) {} }
+            state.studentEditor = false;
+            state.studentCode = null;
             state.studentId = null;
             state.role = null;
             state.authCode = null;
             state.files = []; state.filesLoaded = false;
-            ['file-modal', 'file-report-modal', 'roster-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            ['file-modal', 'file-report-modal', 'roster-modal', 'change-log-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
             document.getElementById('access-code').value = '';
             document.getElementById('login-error').classList.add('hidden');
             document.getElementById('main-app').classList.add('hidden');
@@ -1393,6 +1435,7 @@
                 } else {
                     el.className = 'topic-pill px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 btn-press';
                 }
+                if (state.role === 'student' && state.studentEditor && !['shacharit', 'lessons', 'mincha'].includes(t)) el.classList.add('hidden');
             });
             renderDailyList();
         };
@@ -1747,24 +1790,26 @@
             const container = document.getElementById('daily-students-container');
             const query = (document.getElementById('daily-search').value || '').trim();
             const isReadonly = (state.role === 'student');
+            const editorMarking = isReadonly && state.studentEditor && state.dailyViewMode === 'topic';
+            if (editorMarking && !EDITOR_FIELDS.includes(state.selectedDailyTopic)) selectDailyTopic('shacharit');
             const dayData = state.dailyRecords[state.dailyDate] || {};
             const sundayStr = getSundayOfWeek(state.dailyDate);
             const weekDormData = state.weeklyDormRecords[sundayStr] || {};
             const weekFriendsData = state.weeklyFriendsRecords[sundayStr] || {};
 
-            const filtered = isReadonly
+            const filtered = (isReadonly && !editorMarking)
                 ? STUDENTS.filter(s => s.id === state.studentId)
                 : STUDENTS.filter(s => nameMatches(s.name, query));
-            document.getElementById('daily-search').classList.toggle('hidden', isReadonly);
-            document.getElementById('student-top10-card').classList.toggle('hidden', !isReadonly);
-            if (isReadonly) renderTop10('student-top10-body', 'student-top10-range', null, null);
+            document.getElementById('daily-search').classList.toggle('hidden', isReadonly && !editorMarking);
+            document.getElementById('student-top10-card').classList.toggle('hidden', !isReadonly || editorMarking);
+            if (isReadonly && !editorMarking) renderTop10('student-top10-body', 'student-top10-range', null, null);
             if (filtered.length === 0) {
                 container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 font-bold">לא נמצאו תלמידים התואמים לחיפוש.</div>`;
                 return;
             }
 
             // מצב סימון מהיר לפי נושא (למחנך/מדריך) - מותאם לבוהן ימין
-            if (!isReadonly && state.dailyViewMode === 'topic') {
+            if ((!isReadonly || editorMarking) && state.dailyViewMode === 'topic') {
                 container.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3';
                 const topic = state.selectedDailyTopic;
 
@@ -1824,6 +1869,7 @@
                                 <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-800 font-extrabold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
                                 <span class="font-extrabold text-slate-900 text-sm sm:text-base truncate">${st.name}</span>
                             </div>
+                            ${byTag(rec, topic)}
                             ${controlsHtml}
                         </div>
                     `;
@@ -1953,7 +1999,7 @@
                     const val = rec[field] || '';
                     return `
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2 px-3 rounded-xl bg-slate-50/90 border border-slate-100">
-                            <span class="text-xs sm:text-sm font-bold text-slate-800">${label}</span>
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">${label}${byTag(rec, field)}</span>
                             <div class="flex items-center gap-2 self-start sm:self-auto">
                                 <button type="button" onclick="window.__toggleDaily('${st.id}', '${field}', 'yes')"
                                     class="min-w-[74px] py-2 px-3.5 rounded-xl text-xs sm:text-sm font-extrabold border btn-press ${val === 'yes' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">כן ✓</button>
@@ -1968,7 +2014,7 @@
                     const val = rec.lessons || '';
                     return `
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2 px-3 rounded-xl bg-slate-50/90 border border-slate-100">
-                            <span class="text-xs sm:text-sm font-bold text-slate-800">3. התנהגות והשתתפות בשיעורים</span>
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">3. התנהגות והשתתפות בשיעורים${byTag(rec, 'lessons')}</span>
                             <div class="flex items-center gap-1.5 self-start sm:self-auto">
                                 ${['1','2','3'].map(n => `<button type="button" onclick="window.__toggleDaily('${st.id}', 'lessons', '${n}')"
                                     class="min-w-[48px] py-2 px-2.5 rounded-xl text-xs sm:text-sm font-extrabold border btn-press ${(val === n || (n === '1' && val === 'good')) ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}" dir="ltr">+${n}</button>`).join('')}
@@ -3290,6 +3336,7 @@
                 <div class="flex items-center justify-between gap-2 px-3 py-2">
                     <span class="font-bold text-slate-800">${esc(st.name)}</span>
                     <div class="flex gap-1 shrink-0">
+                        <button type="button" onclick="toggleEditor('${st.id}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${state.editorIds.includes(st.id) ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-500 border-slate-300'}">${state.editorIds.includes(st.id) ? '★ אחראי' : 'אחראי'}</button>
                         <button type="button" onclick="rosterNewCode('${st.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">קוד חדש</button>
                         <button type="button" onclick="removeStudent('${st.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">הסרה</button>
                     </div>
@@ -3327,6 +3374,10 @@
             rosterMsg('');
             document.getElementById('roster-new-name').value = '';
             renderRosterList();
+            state.db.rpc('tet1_list_student_editors').then(({ data }) => {
+                state.editorIds = (data || []).map(x => typeof x === 'string' ? x : Object.values(x)[0]);
+                renderRosterList();
+            });
             document.getElementById('roster-modal').classList.remove('hidden');
         };
         window.closeRosterModal = function() { document.getElementById('roster-modal').classList.add('hidden'); };
@@ -3383,6 +3434,98 @@
             } catch (e) {
                 console.error('new code error:', e);
                 showToast('שגיאה ביצירת הקוד', 'error');
+            }
+        };
+
+        // ================= תלמידים אחראים =================
+        const EDITOR_CODE_KEY = 'tet1_editor_code';
+        const EDITOR_FIELDS = ['shacharit', 'lessons', 'mincha'];
+        state.studentEditor = false;
+        state.studentCode = null;
+        state.editorIds = [];
+        const FIELD_LABELS = { shacharit: 'תפילת שחרית', mincha: 'תפילת מנחה', lessons: 'התנהגות בשיעור' };
+        const valueLabel = v => ({ '': 'ריק', yes: 'כן ✓', no: 'לא ✗', '1': '+1', '2': '+2', '3': '+3', good: '+1', disturbance: 'הפרעה' }[v ?? ''] ?? v);
+        const studentName = id => (STUDENTS.find(s => s.id === id) || BASE_STUDENTS.find(s => s.id === id) || { name: (state.roster[id] && state.roster[id].name) || id }).name;
+
+        function byTag(rec, field) {
+            const who = rec && rec._by && rec._by[field];
+            if (!who) return '';
+            return `<span class="block text-[11px] font-bold text-amber-700 mt-0.5">✏️ סומן ע"י ${esc(studentName(who))}</span>`;
+        }
+
+        // תפריט הסימון לפי מי שמחובר
+        function applyEditorUI() {
+            const isEditor = state.role === 'student' && state.studentEditor;
+            const isStaff = state.role === 'teacher' || state.role === 'counselor';
+            document.getElementById('daily-mode-bar').classList.toggle('hidden', !(isStaff || isEditor));
+            document.querySelectorAll('.topic-pill').forEach(btn => {
+                const t = btn.id.replace('topic-pill-', '');
+                btn.classList.toggle('hidden', isEditor && !EDITOR_FIELDS.includes(t));
+            });
+            document.getElementById('btn-mode-students').textContent = isEditor ? 'הכרטיס שלי' : 'תצוגה לפי שמות';
+            document.getElementById('btn-mode-topic').textContent = isEditor ? 'סימון לכיתה (אחראי)' : 'סימון מהיר לפי נושא';
+            document.getElementById('daily-mode-hint').textContent = isEditor ? 'כל סימון שלך נרשם ונראה למחנך' : 'ניתן לחזור לכל תאריך עבר ולתקן או למחוק סימון בלחיצה חוזרת';
+            document.getElementById('btn-change-log').classList.toggle('hidden', !isStaff);
+            if (state.role === 'student' && !isEditor && state.dailyViewMode === 'topic') setDailyViewMode('students');
+        }
+
+        async function saveDailyFieldAsEditor(dateStr, studentId, field, value) {
+            if (!state.db || !state.studentCode) return;
+            if (!state.dailyRecords[dateStr]) state.dailyRecords[dateStr] = {};
+            if (!state.dailyRecords[dateStr][studentId]) state.dailyRecords[dateStr][studentId] = {};
+            const rec = state.dailyRecords[dateStr][studentId];
+            const prevVal = rec[field];
+            const prevBy = rec._by ? rec._by[field] : undefined;
+            const nextVal = (prevVal === value) ? '' : value;
+            rec[field] = nextVal;
+            rec._by = { ...(rec._by || {}), [field]: state.studentId };
+            renderDailyList();
+            try {
+                const { error } = await state.db.rpc('tet1_student_set', {
+                    p_code: state.studentCode, p_date: dateStr, p_student_id: studentId, p_field: field, p_value: nextVal
+                });
+                if (error) throw error;
+            } catch (e) {
+                console.error('Editor save error:', e);
+                rec[field] = prevVal;
+                rec._by[field] = prevBy;
+                renderDailyList();
+                showToast('שגיאה בשמירה', 'error');
+            }
+        }
+
+        window.openChangeLog = async function() {
+            if (state.role !== 'teacher' && state.role !== 'counselor') return;
+            const list = document.getElementById('change-log-list');
+            list.innerHTML = '<p class="text-center text-slate-400 text-xs py-4">טוען...</p>';
+            document.getElementById('change-log-modal').classList.remove('hidden');
+            const { data, error } = await state.db.rpc('tet1_change_log_list', { p_code: state.role === 'counselor' ? state.authCode : null });
+            if (error) { list.innerHTML = '<p class="text-center text-red-600 text-xs py-4">שגיאה בטעינת היומן</p>'; return; }
+            if (!data || !data.length) { list.innerHTML = '<p class="text-center text-slate-400 text-xs py-4">עדיין אין שינויים</p>'; return; }
+            list.innerHTML = data.map(r => {
+                const at = new Date(r.at);
+                const time = at.toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                return `<div class="rounded-xl border border-slate-200 p-2.5">
+                    <div class="text-[11px] text-slate-500 font-bold">${time} · ליום ${fmtD(r.day)}</div>
+                    <div><b class="text-amber-800">${esc(studentName(r.actor))}</b> סימן ל<b>${esc(studentName(r.target))}</b> – ${FIELD_LABELS[r.field] || r.field}:
+                        <span class="text-slate-500">${valueLabel(r.old_value)}</span> ← <b>${valueLabel(r.new_value)}</b></div>
+                </div>`;
+            }).join('');
+        };
+        window.closeChangeLog = function() { document.getElementById('change-log-modal').classList.add('hidden'); };
+
+        window.toggleEditor = async function(id) {
+            if (state.role !== 'teacher' || !state.db) return;
+            const on = !state.editorIds.includes(id);
+            try {
+                const { error } = await state.db.rpc('tet1_set_student_editor', { p_student_id: id, p_on: on });
+                if (error) throw error;
+                state.editorIds = on ? [...state.editorIds, id] : state.editorIds.filter(x => x !== id);
+                renderRosterList();
+                rosterMsg(`${studentName(id)} ${on ? 'מוגדר כאחראי' : 'כבר לא אחראי'}`);
+            } catch (e) {
+                console.error('toggle editor error:', e);
+                showToast('שגיאה בעדכון', 'error');
             }
         };
     </script>

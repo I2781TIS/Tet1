@@ -294,6 +294,123 @@ grant execute on function public.tet1_file_list(text) to anon, authenticated;
 grant execute on function public.tet1_file_save(text, uuid, text, text, date, jsonb) to anon, authenticated;
 grant execute on function public.tet1_file_delete(text, uuid) to anon, authenticated;
 
+-- ===== תלמידים אחראים: מסמנים תפילות והתנהגות בשיעור לכל הכיתה, וכל שינוי נרשם =====
+create table if not exists public.tet1_student_editors (student_id text primary key);
+alter table public.tet1_student_editors enable row level security;
+revoke all on table public.tet1_student_editors from public, anon, authenticated;
+insert into public.tet1_student_editors (student_id) values ('st_19'), ('st_30') on conflict do nothing;
+
+create table if not exists public.tet1_change_log (
+  id        bigserial primary key,
+  at        timestamptz not null default now(),
+  actor     text not null,
+  day       date not null,
+  target    text not null,
+  field     text not null,
+  old_value text,
+  new_value text
+);
+create index if not exists tet1_change_log_at on public.tet1_change_log (at desc);
+alter table public.tet1_change_log enable row level security;
+revoke all on table public.tet1_change_log from public, anon, authenticated;
+
+-- תלמיד אחראי לפי הקוד שלו (או null)
+create or replace function public.tet1_editor_for(p_code text)
+returns text language plpgsql stable security definer set search_path = public, extensions as $$
+declare c text := public.tet1_normalize_code(p_code);
+        sid text;
+begin
+  if length(c) < 4 then return null; end if;
+  select sc.student_id into sid from public.tet1_student_codes sc
+  join public.tet1_student_editors e on e.student_id = sc.student_id
+  where sc.code_hash = extensions.crypt(c, sc.code_hash) limit 1;
+  return sid;
+end;
+$$;
+revoke all on function public.tet1_editor_for(text) from public, anon, authenticated;
+
+create or replace function public.tet1_student_is_editor(p_code text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.tet1_editor_for(p_code) is not null;
+$$;
+
+create or replace function public.tet1_student_set(p_code text, p_date date, p_student_id text, p_field text, p_value text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  actor text := public.tet1_editor_for(p_code);
+  old text;
+  v text := coalesce(p_value, '');
+begin
+  if actor is null then
+    raise exception 'no access' using errcode = '42501';
+  end if;
+  if p_field not in ('shacharit', 'mincha', 'lessons') then
+    raise exception 'field not allowed';
+  end if;
+  if (p_field = 'lessons' and v not in ('', '1', '2', '3', 'disturbance'))
+     or (p_field <> 'lessons' and v not in ('', 'yes', 'no')) then
+    raise exception 'invalid value';
+  end if;
+  if extract(isodow from p_date) in (5, 6) or p_date > current_date + 1 or p_date < current_date - 60 then
+    raise exception 'invalid date';
+  end if;
+  select data->'students'->p_student_id->>p_field into old
+  from public.tet1_docs where col = 'daily_records' and id = p_date::text;
+  insert into public.tet1_docs (col, id, data)
+  values ('daily_records', p_date::text, jsonb_build_object('date', p_date::text, 'students',
+          jsonb_build_object(p_student_id, jsonb_build_object(p_field, v, '_by', jsonb_build_object(p_field, actor)))))
+  on conflict (col, id) do update
+    set data = public.tet1_jsonb_deep_merge(public.tet1_docs.data, excluded.data), updated_at = now();
+  insert into public.tet1_change_log (actor, day, target, field, old_value, new_value)
+  values (actor, p_date, p_student_id, p_field, old, v);
+end;
+$$;
+
+create or replace function public.tet1_change_log_list(p_code text)
+returns setof public.tet1_change_log language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.tet1_is_teacher() and public.tet1_role_for(p_code) is distinct from 'counselor' then
+    raise exception 'no access' using errcode = '42501';
+  end if;
+  return query select * from public.tet1_change_log order by at desc limit 300;
+end;
+$$;
+
+create or replace function public.tet1_list_student_editors()
+returns setof text language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.tet1_is_teacher() then
+    raise exception 'no access' using errcode = '42501';
+  end if;
+  return query select student_id from public.tet1_student_editors;
+end;
+$$;
+
+create or replace function public.tet1_set_student_editor(p_student_id text, p_on boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.tet1_is_teacher() then
+    raise exception 'no access' using errcode = '42501';
+  end if;
+  if p_on then
+    insert into public.tet1_student_editors (student_id) values (p_student_id) on conflict do nothing;
+  else
+    delete from public.tet1_student_editors where student_id = p_student_id;
+  end if;
+end;
+$$;
+
+revoke all on function public.tet1_student_is_editor(text) from public;
+revoke all on function public.tet1_student_set(text, date, text, text, text) from public;
+revoke all on function public.tet1_change_log_list(text) from public;
+revoke all on function public.tet1_list_student_editors() from public;
+revoke all on function public.tet1_set_student_editor(text, boolean) from public;
+grant execute on function public.tet1_student_is_editor(text) to anon, authenticated;
+grant execute on function public.tet1_student_set(text, date, text, text, text) to anon, authenticated;
+grant execute on function public.tet1_change_log_list(text) to anon, authenticated;
+grant execute on function public.tet1_list_student_editors() to anon, authenticated;
+grant execute on function public.tet1_set_student_editor(text, boolean) to anon, authenticated;
+
 -- ===== עדכונים בזמן אמת =====
 do $$ begin
   alter publication supabase_realtime add table public.tet1_docs;
