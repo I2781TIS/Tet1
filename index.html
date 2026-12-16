@@ -291,6 +291,20 @@
 
                 <!-- רשימת 32 התלמידים -->
                 <div id="daily-students-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+                <!-- 10 המובילים (תצוגת תלמיד) -->
+                <div id="student-top10-card" class="hidden bg-white rounded-2xl p-4 shadow-xs border border-amber-200">
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mb-1">🏆 10 המובילים – מאזן חודשי</h2>
+                    <p id="student-top10-range" class="text-xs text-slate-500 mb-3"></p>
+                    <table class="w-full text-right border-collapse text-sm">
+                        <thead><tr class="bg-amber-50 text-slate-700 border-b border-amber-200">
+                            <th class="py-2 px-2 font-extrabold w-14 text-center">מקום</th>
+                            <th class="py-2 px-2 font-extrabold">שם התלמיד</th>
+                            <th class="py-2 px-2 font-extrabold text-center">ניקוד</th>
+                        </tr></thead>
+                        <tbody id="student-top10-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
             </section>
 
             <!-- ================= לשונית 2: חברותא ודבר תורה ================= -->
@@ -1622,6 +1636,8 @@
                 ? STUDENTS.filter(s => s.id === state.studentId)
                 : STUDENTS.filter(s => nameMatches(s.name, query));
             document.getElementById('daily-search').classList.toggle('hidden', isReadonly);
+            document.getElementById('student-top10-card').classList.toggle('hidden', !isReadonly);
+            if (isReadonly) renderTop10('student-top10-body', 'student-top10-range', null, null);
             if (filtered.length === 0) {
                 container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 font-bold">לא נמצאו תלמידים התואמים לחיפוש.</div>`;
                 return;
@@ -2150,21 +2166,27 @@
             renderSequenceTable();
         };
 
-        function renderTop10() {
-            const startStr = document.getElementById('summary-start-date').value;
-            const endStr = document.getElementById('summary-end-date').value;
+        function renderTop10(bodyId = 'top10-body', rangeId = 'top10-range', startStr, endStr) {
+            if (startStr === undefined) {
+                startStr = document.getElementById('summary-start-date').value;
+                endStr = document.getElementById('summary-end-date').value;
+            }
+            if (!startStr) {
+                startStr = getFirstRecordedSchoolDate();
+                const e = parseDateStr(startStr); e.setDate(e.getDate() + 25); endStr = formatDateStr(e);
+            }
             const rows = STUDENTS.map(st => ({ st, pts: calculateStudentScoreAndRank(st.id, state.dailyDate, startStr, endStr).monthlyPoints }))
                 .sort((x, y) => y.pts - x.pts || x.st.name.localeCompare(y.st.name, 'he'));
-            document.getElementById('top10-range').textContent = `לפי התקופה שנבחרה: ${formatHebrewDisplayDate(startStr)} – ${formatHebrewDisplayDate(endStr)}`;
+            document.getElementById(rangeId).textContent = `${formatHebrewDisplayDate(startStr)} – ${formatHebrewDisplayDate(endStr)}`;
             const medals = ['🥇', '🥈', '🥉'];
             let place = 0, prev = null;
-            document.getElementById('top10-body').innerHTML = rows.map((r, i) => {
+            document.getElementById(bodyId).innerHTML = rows.map((r, i) => {
                 if (r.pts !== prev) { place = i + 1; prev = r.pts; }
                 return { ...r, place };
             }).filter(r => r.place <= 10 && r.pts > 0).map(r => `
                 <tr class="${r.place <= 3 ? 'bg-amber-50/50' : ''}">
                     <td class="py-2 px-2 text-center font-black text-slate-700">${medals[r.place - 1] || r.place}</td>
-                    <td class="py-2 px-2"><button type="button" onclick="openStudentModal('${r.st.id}')" class="font-extrabold text-blue-700 hover:underline text-right">${r.st.name}</button></td>
+                    <td class="py-2 px-2">${state.role === 'student' ? `<span class="font-extrabold ${r.st.id === state.studentId ? 'text-blue-700' : 'text-slate-800'}">${r.st.name}</span>` : `<button type="button" onclick="openStudentModal('${r.st.id}')" class="font-extrabold text-blue-700 hover:underline text-right">${r.st.name}</button>`}</td>
                     <td class="py-2 px-2 text-center font-extrabold text-slate-900">${r.pts} נק'</td>
                 </tr>`).join('') || '<tr><td colspan="3" class="py-3 text-center text-slate-400 text-xs">אין עדיין ניקוד בתקופה זו</td></tr>';
         }
