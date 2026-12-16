@@ -106,8 +106,11 @@ begin
   if p_col not in ('daily_records', 'weekly_dorm', 'weekly_friends', 'chavruta_records', 'class_meta') then
     raise exception 'invalid collection %', p_col;
   end if;
-  if p_col = 'class_meta' and p_id <> 'partners' then
+  if p_col = 'class_meta' and p_id not in ('partners', 'roster') then
     raise exception 'invalid document %', p_id;
+  end if;
+  if p_col = 'class_meta' and p_id = 'roster' and not public.tet1_is_teacher() then
+    raise exception 'only the teacher can manage students' using errcode = '42501';
   end if;
   insert into public.tet1_docs (col, id, data) values (p_col, p_id, p_patch)
   on conflict (col, id) do update
@@ -197,6 +200,99 @@ revoke all on function public.tet1_student_login(text) from public;
 revoke all on function public.tet1_reset_student_code(text) from public;
 grant execute on function public.tet1_student_login(text) to anon, authenticated;
 grant execute on function public.tet1_reset_student_code(text) to anon, authenticated;
+
+-- מחיקת קוד של תלמיד שהוסר (מחנך בלבד)
+create or replace function public.tet1_delete_student_code(p_student_id text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.tet1_is_teacher() then
+    raise exception 'only the teacher can delete codes' using errcode = '42501';
+  end if;
+  delete from public.tet1_student_codes where student_id = p_student_id;
+end;
+$$;
+revoke all on function public.tet1_delete_student_code(text) from public;
+grant execute on function public.tet1_delete_student_code(text) to anon, authenticated;
+
+-- ===== תיק תלמיד אישי (מידע רגיש: נגיש רק למחנך ולמדריך, לא לתלמידים ולא לציבור) =====
+create table if not exists public.tet1_file_entries (
+  id         uuid primary key default gen_random_uuid(),
+  student_id text not null,
+  section    text not null check (section in ('info', 'status', 'goals', 'talk_student', 'talk_parents', 'events')),
+  entry_date date not null default current_date,
+  body       jsonb not null default '{}'::jsonb,
+  author     text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists tet1_file_entries_student on public.tet1_file_entries (student_id);
+alter table public.tet1_file_entries enable row level security;
+revoke all on table public.tet1_file_entries from public, anon, authenticated;
+
+-- מי מחובר: 'מחנך' / 'מדריך' / null
+create or replace function public.tet1_file_author(p_code text)
+returns text language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.tet1_is_teacher() then return 'מחנך'; end if;
+  if public.tet1_role_for(p_code) = 'counselor' then return 'מדריך'; end if;
+  return null;
+end;
+$$;
+revoke all on function public.tet1_file_author(text) from public, anon, authenticated;
+
+create or replace function public.tet1_file_list(p_code text)
+returns setof public.tet1_file_entries language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.tet1_file_author(p_code) is null then
+    raise exception 'no access' using errcode = '42501';
+  end if;
+  return query select * from public.tet1_file_entries order by entry_date desc, created_at desc;
+end;
+$$;
+
+create or replace function public.tet1_file_save(p_code text, p_id uuid, p_student_id text, p_section text, p_date date, p_body jsonb)
+returns public.tet1_file_entries language plpgsql security definer set search_path = public as $$
+declare
+  who text := public.tet1_file_author(p_code);
+  r public.tet1_file_entries;
+begin
+  if who is null then
+    raise exception 'no access' using errcode = '42501';
+  end if;
+  if p_section = 'info' and p_id is null then
+    select id into p_id from public.tet1_file_entries where student_id = p_student_id and section = 'info' limit 1;
+  end if;
+  if p_id is null then
+    insert into public.tet1_file_entries (student_id, section, entry_date, body, author)
+    values (p_student_id, p_section, coalesce(p_date, current_date), coalesce(p_body, '{}'::jsonb), who)
+    returning * into r;
+  else
+    update public.tet1_file_entries
+       set entry_date = coalesce(p_date, entry_date), body = coalesce(p_body, body), author = who, updated_at = now()
+     where id = p_id
+    returning * into r;
+    if r.id is null then raise exception 'entry not found'; end if;
+  end if;
+  return r;
+end;
+$$;
+
+create or replace function public.tet1_file_delete(p_code text, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.tet1_file_author(p_code) is null then
+    raise exception 'no access' using errcode = '42501';
+  end if;
+  delete from public.tet1_file_entries where id = p_id;
+end;
+$$;
+
+revoke all on function public.tet1_file_list(text) from public;
+revoke all on function public.tet1_file_save(text, uuid, text, text, date, jsonb) from public;
+revoke all on function public.tet1_file_delete(text, uuid) from public;
+grant execute on function public.tet1_file_list(text) to anon, authenticated;
+grant execute on function public.tet1_file_save(text, uuid, text, text, date, jsonb) to anon, authenticated;
+grant execute on function public.tet1_file_delete(text, uuid) to anon, authenticated;
 
 -- ===== עדכונים בזמן אמת =====
 do $$ begin

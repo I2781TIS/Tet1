@@ -1,5 +1,5 @@
 // Service worker: network-first so updates show immediately; falls back to cache when offline.
-const CACHE = 'tet1-v19';
+const CACHE = 'tet1-v20';
 const CORE = ['./', './index.html', './install.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

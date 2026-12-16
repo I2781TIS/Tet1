@@ -41,10 +41,10 @@
             body * {
                 visibility: hidden;
             }
-            #print-area, #print-area * {
+            #print-area, #print-area *, #file-print-area, #file-print-area * {
                 visibility: visible;
             }
-            #print-area {
+            #print-area, #file-print-area {
                 position: absolute;
                 left: 0;
                 top: 0;
@@ -186,6 +186,9 @@
                 </button>
                 <button type="button" id="nav-tab-summary" onclick="switchTab('summary')" class="tab-btn px-4 py-3 text-sm font-bold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-all">
                     3. סיכומים, רצף והדפסה
+                </button>
+                <button type="button" id="nav-tab-files" onclick="switchTab('files')" class="tab-btn px-4 py-3 text-sm font-bold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-all">
+                    4. תיקים אישיים
                 </button>
             </div>
         </header>
@@ -445,6 +448,22 @@
                     </div>
                 </div>
             </section>
+
+            <!-- ================= לשונית 4: תיקים אישיים ================= -->
+            <section id="section-files" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">תיקים אישיים</h2>
+                        <p class="text-xs text-slate-500">מידע רגיש – גלוי רק למחנך ולמדריך. לחץ על תלמיד לפתיחת התיק.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="files-search" oninput="renderFilesGrid()" placeholder="חיפוש תלמיד..." class="px-3.5 py-2 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm w-full sm:w-52">
+                        <button type="button" id="btn-manage-students" onclick="openRosterModal()" class="hidden px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm">⚙️ ניהול תלמידים וקודים</button>
+                    </div>
+                </div>
+                <div id="files-loading" class="text-center text-xs text-slate-400">טוען תיקים...</div>
+                <div id="files-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </section>
         </main>
     </div>
 
@@ -500,6 +519,98 @@
             </div>
         </div>
     </div>
+
+    <!-- תיק תלמיד אישי -->
+    <div id="file-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-slate-50 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 id="file-title" class="text-base sm:text-lg font-extrabold text-slate-900"></h3>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openFileReport()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs btn-press">📄 סיכום ושליחה</button>
+                        <button type="button" onclick="closeStudentFile()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
+                    <label for="file-date">תאריך הרשומה:</label>
+                    <input type="date" id="file-date" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold bg-white">
+                    <button type="button" onclick="fileDateToday()" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">היום</button>
+                </div>
+                <div id="file-tabs" class="flex gap-1 overflow-x-auto"></div>
+            </div>
+            <div id="file-content" class="p-4 overflow-y-auto space-y-4 text-sm flex-1"></div>
+        </div>
+    </div>
+
+    <!-- הפקת סיכום תקופתי -->
+    <div id="file-report-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                <h3 id="report-title" class="text-base sm:text-lg font-extrabold text-slate-900"></h3>
+                <button type="button" onclick="closeFileReport()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4 text-sm">
+                <div>
+                    <div class="text-xs font-extrabold text-slate-700 mb-1.5">תקופת הדוח</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" id="rp-today" onclick="setReportPeriod('today')" class="rp-btn px-3 py-1.5 rounded-lg text-xs font-bold border">היום</button>
+                        <button type="button" id="rp-month" onclick="setReportPeriod('month')" class="rp-btn px-3 py-1.5 rounded-lg text-xs font-bold border">החודש הנוכחי</button>
+                        <button type="button" id="rp-year" onclick="setReportPeriod('year')" class="rp-btn px-3 py-1.5 rounded-lg text-xs font-bold border">כל השנה</button>
+                        <button type="button" id="rp-custom" onclick="setReportPeriod('custom')" class="rp-btn px-3 py-1.5 rounded-lg text-xs font-bold border">טווח מותאם</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-2 text-xs font-bold text-slate-600">
+                        <span>מתאריך</span><input type="date" id="rp-start" onchange="setReportPeriod('custom')" class="px-2 py-1 rounded-lg border border-slate-300">
+                        <span>עד תאריך</span><input type="date" id="rp-end" onchange="setReportPeriod('custom')" class="px-2 py-1 rounded-lg border border-slate-300">
+                    </div>
+                </div>
+                <div>
+                    <div class="text-xs font-extrabold text-slate-700 mb-1.5">מה לכלול</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm">
+                        <label class="flex items-center gap-2"><input type="checkbox" id="rc-status" checked onchange="buildReport()"> תמונת מצב נוכחית ויעדים לשיפור</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" id="rc-talk_student" checked onchange="buildReport()"> סיכומי שיחות עם התלמיד</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" id="rc-talk_parents" checked onchange="buildReport()"> סיכומי שיחות עם ההורים</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" id="rc-events" checked onchange="buildReport()"> אירועים ובקשות מיוחדות</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" id="rc-info" onchange="buildReport()"> מידע חשוב ורגישויות</label>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-xs font-extrabold text-slate-700 mb-1.5">תצוגה מקדימה (אפשר לערוך לפני שליחה)</div>
+                    <textarea id="report-text" rows="12" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm leading-relaxed"></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button type="button" onclick="sendReportWhatsapp()" class="py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-sm btn-press">שלח בוואטסאפ</button>
+                    <button type="button" onclick="copyReportText()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm btn-press">העתק טקסט</button>
+                    <button type="button" onclick="printStudentFile()" class="py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm btn-press">הדפסה / שמירה כ-PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ניהול תלמידים וקודים (מחנך) -->
+    <div id="roster-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900">ניהול תלמידים וקודי כניסה</h3>
+                <button type="button" onclick="closeRosterModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-3 text-sm">
+                <div class="flex gap-2">
+                    <input type="text" id="roster-new-name" placeholder="שם תלמיד חדש (משפחה ופרטי)" onkeydown="if(event.key==='Enter') addStudent()" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm">
+                    <button type="button" onclick="addStudent()" class="shrink-0 px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">הוסף תלמיד</button>
+                </div>
+                <div id="roster-result" class="hidden text-center text-sm font-bold rounded-xl px-3 py-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200"></div>
+                <p class="text-[11px] text-slate-500">"קוד חדש" יוצר קוד כניסה חדש ומבטל את הקודם. הקוד מוצג פעם אחת בלבד.</p>
+                <div id="roster-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
+                <div id="roster-removed-wrap" class="hidden">
+                    <div class="text-xs font-extrabold text-slate-500 mb-1">תלמידים שהוסרו</div>
+                    <div id="roster-removed" class="divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- אזור הדפסת תיק אישי -->
+    <div id="file-print-area" class="hidden print:block bg-white text-slate-900"></div>
 
     <!-- חלון תצוגה מקדימה להדפסה / PDF (A4) -->
     <div id="print-preview-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
@@ -567,7 +678,7 @@
         }
 
         // 32 תלמידי כיתה ט'1 תשפ"ז ממוינים לפי א'-ב' עם מזהים קבועים
-        const STUDENTS = [
+        const BASE_STUDENTS = [
             { id: 'st_01', name: 'אגו אורי אושר' },
             { id: 'st_02', name: 'אחיאל איתי' },
             { id: 'st_03', name: 'אסולין דוד' },
@@ -601,6 +712,7 @@
             { id: 'st_31', name: 'קולטאי איתמר יהודה' },
             { id: 'st_32', name: 'שמיר נגר בועז' }
         ];
+        let STUDENTS = BASE_STUDENTS.slice();
 
         const HEBREW_DAYS = ['יום א\'', 'יום ב\'', 'יום ג\'', 'יום ד\'', 'יום ה\'', 'יום ו\'', 'שבת'];
 
@@ -711,6 +823,9 @@
                 snap.forEach(docSnap => {
                     if (docSnap.id === 'partners') {
                         state.permanentPartners = docSnap.data().map || {};
+                    } else if (docSnap.id === 'roster') {
+                        state.roster = docSnap.data().students || {};
+                        applyRoster();
                     }
                 });
                 refreshAllOpenViews();
@@ -719,6 +834,7 @@
 
         function refreshAllOpenViews() {
             refreshActiveView();
+            if (!document.getElementById('roster-modal').classList.contains('hidden')) renderRosterList();
             const studentModal = document.getElementById('student-details-modal');
             if (studentModal && !studentModal.classList.contains('hidden') && state.modalStudentId) {
                 renderStudentModalContent();
@@ -1084,6 +1200,8 @@
             state.studentId = null;
             state.role = null;
             state.authCode = null;
+            state.files = []; state.filesLoaded = false;
+            ['file-modal', 'file-report-modal', 'roster-modal'].forEach(id => document.getElementById(id).classList.add('hidden'));
             document.getElementById('access-code').value = '';
             document.getElementById('login-error').classList.add('hidden');
             document.getElementById('main-app').classList.add('hidden');
@@ -1146,9 +1264,10 @@
 
         // ניווט בין לשוניות
         window.switchTab = function(tabName) {
-            if (state.role === 'student' && tabName === 'summary') return;
+            if (state.role === 'student' && (tabName === 'summary' || tabName === 'files')) return;
+            if (tabName === 'files') loadFiles();
             state.currentTab = tabName;
-            ['daily', 'chavruta', 'summary'].forEach(t => {
+            ['daily', 'chavruta', 'summary', 'files'].forEach(t => {
                 const sec = document.getElementById(`section-${t}`);
                 const btn = document.getElementById(`nav-tab-${t}`);
                 if (!sec || !btn) return;
@@ -1168,6 +1287,7 @@
             if (state.currentTab === 'daily') renderDailyList();
             else if (state.currentTab === 'chavruta') renderChavrutaList();
             else if (state.currentTab === 'summary' && state.role !== 'student') renderSummarySection();
+            else if (state.currentTab === 'files' && state.role !== 'student') renderFilesGrid();
         }
 
         function initDatesUI() {
@@ -2770,6 +2890,501 @@
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
             navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW registration failed:', e));
         }
+
+        // ================= תיק תלמיד אישי =================
+        state.roster = {};
+        state.files = [];
+        state.filesLoaded = false;
+        state.fileStudentId = null;
+        state.fileTab = 'info';
+        state.fileEdit = null;
+        state.reportPeriod = 'month';
+
+        // רשימת תלמידים: בסיס קבוע + שינויים של המחנך (הוספה / הסרה)
+        function applyRoster() {
+            const map = state.roster || {};
+            const list = BASE_STUDENTS.filter(s => !(map[s.id] && map[s.id].removed))
+                .map(s => ({ id: s.id, name: (map[s.id] && map[s.id].name) || s.name }));
+            Object.entries(map).forEach(([id, v]) => {
+                if (!BASE_STUDENTS.some(b => b.id === id) && v && v.name && !v.removed) list.push({ id, name: v.name });
+            });
+            list.sort((a, b) => a.name.localeCompare(b.name, 'he'));
+            STUDENTS = list;
+            if (!state.role) restoreStudentSession();
+        }
+
+        const FILE_TABS = [
+            { id: 'info', label: '1. מידע, מצב ויעדים' },
+            { id: 'talk_student', label: '2. שיחות עם התלמיד' },
+            { id: 'talk_parents', label: '3. שיחות עם הורים' },
+            { id: 'events', label: '4. אירועים ובקשות' },
+        ];
+        const FILE_SECTIONS = {
+            info: { title: 'מידע חשוב ורגישויות', icon: '⚠️', fields: [['allergies', 'אלרגיות ורגישויות'], ['health', 'מצב בריאותי / רגשי'], ['strengths', 'חוזקות וכישרונות']] },
+            status: { title: 'מצב התלמיד כיום', icon: '📍', latest: true, addLabel: 'שמור עדכון מצב', fields: [['study', 'מצב לימודי'], ['social', 'מצב חברתי'], ['spiritual', 'מצב רוחני']] },
+            goals: { title: 'יעדים ודברים לשיפור', icon: '🎯', latest: true, addLabel: 'שמור יעדים', fields: [['help', 'במה צריך לעזור לו'], ['focus', 'במה להתמקד'], ['goal', 'היעד הקרוב']] },
+            talk_student: { title: 'שיחות עם התלמיד', icon: '💬', addLabel: 'הוסף שיחה', fields: [['content', 'תוכן השיחה'], ['summary', 'סיכום והחלטות']] },
+            talk_parents: { title: 'שיחות עם הורים', icon: '👪', addLabel: 'הוסף שיחה', fields: [['with', 'עם מי', 'sel', ['אבא', 'אמא', 'שני ההורים', 'אחר']], ['topic', 'נושא השיחה', 'in'], ['summary', 'סיכום הדברים']] },
+            events: { title: 'אירועים ובקשות מיוחדות', icon: '📌', addLabel: 'הוסף רשומה', fields: [['kind', 'סוג', 'sel', ['אירוע חריג', 'בקשה', 'אישור', 'נקודת ציון']], ['details', 'תיאור']] },
+        };
+        const LIST_SECTIONS = ['status', 'goals', 'talk_student', 'talk_parents', 'events'];
+
+        function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+        const nl2br = v => esc(v).replace(/\n/g, '<br>');
+        const todayISO = () => formatDateStr(new Date());
+        const fmtD = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '';
+        const fileCode = () => state.role === 'counselor' ? state.authCode : null;
+        const canFiles = () => state.role === 'teacher' || state.role === 'counselor';
+
+        function entriesOf(sid, section) {
+            return state.files.filter(e => e.student_id === sid && e.section === section)
+                .sort((a, b) => (b.entry_date || '').localeCompare(a.entry_date || '') || (b.created_at || '').localeCompare(a.created_at || ''));
+        }
+        function filledFields(section, e) {
+            return FILE_SECTIONS[section].fields.filter(f => String((e.body || {})[f[0]] || '').trim());
+        }
+
+        async function loadFiles() {
+            if (!state.db || !canFiles()) return;
+            const { data, error } = await state.db.rpc('tet1_file_list', { p_code: fileCode() });
+            if (error) { console.error('files load error:', error); showToast('שגיאה בטעינת התיקים', 'error'); return; }
+            state.files = data || [];
+            state.filesLoaded = true;
+            renderFilesGrid();
+            if (state.fileStudentId && !document.getElementById('file-modal').classList.contains('hidden')) refreshFileLists();
+        }
+
+        window.renderFilesGrid = function() {
+            const grid = document.getElementById('files-grid');
+            if (!grid || !canFiles()) return;
+            document.getElementById('btn-manage-students').classList.toggle('hidden', state.role !== 'teacher');
+            document.getElementById('files-loading').classList.toggle('hidden', state.filesLoaded);
+            const q = (document.getElementById('files-search').value || '').trim();
+            const list = STUDENTS.filter(s => nameMatches(s.name, q)).slice().sort((a, b) => a.name.localeCompare(b.name, 'he'));
+            const chip = (on, txt, cls) => `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg border ${on ? cls : 'bg-slate-50 text-slate-400 border-slate-200'}">${txt}</span>`;
+            grid.innerHTML = list.map(st => {
+                const info = entriesOf(st.id, 'info').some(e => filledFields('info', e).length);
+                const goals = entriesOf(st.id, 'goals').length > 0;
+                const talks = entriesOf(st.id, 'talk_student').length + entriesOf(st.id, 'talk_parents').length;
+                const events = entriesOf(st.id, 'events').length;
+                return `<button type="button" onclick="openStudentFile('${st.id}')" class="text-right bg-white rounded-2xl p-3.5 border border-slate-200 hover:border-blue-400 hover:shadow-sm transition-all btn-press">
+                    <div class="font-extrabold text-slate-900 mb-2">${esc(st.name)}</div>
+                    <div class="flex flex-wrap gap-1">
+                        ${chip(info, '⚠️ מידע חשוב', 'bg-red-50 text-red-700 border-red-200')}
+                        ${chip(goals, '🎯 יעד אישי', 'bg-emerald-50 text-emerald-700 border-emerald-200')}
+                        ${chip(talks > 0, '💬 ' + talks + ' שיחות', 'bg-blue-50 text-blue-700 border-blue-200')}
+                        ${chip(events > 0, '📌 ' + events + ' אירועים', 'bg-amber-50 text-amber-800 border-amber-200')}
+                    </div>
+                </button>`;
+            }).join('') || '<div class="col-span-full text-center text-slate-400 py-6">לא נמצאו תלמידים</div>';
+        };
+
+        function fieldInput(section, f, val = '') {
+            const id = `ff-${section}-${f[0]}`;
+            const base = 'w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm bg-white';
+            let input;
+            if (f[2] === 'sel') input = `<select id="${id}" class="${base} font-bold">${f[3].map(o => `<option${o === val ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
+            else if (f[2] === 'in') input = `<input type="text" id="${id}" class="${base}" value="${esc(val)}">`;
+            else input = `<textarea id="${id}" rows="2" class="${base} resize-y">${esc(val)}</textarea>`;
+            return `<div><label for="${id}" class="block text-xs font-bold text-slate-700 mb-1">${f[1]}</label>${input}</div>`;
+        }
+
+        function infoMeta(e) {
+            return e ? `עודכן ${fmtD((e.updated_at || '').slice(0, 10))} · ${esc(e.author || '')}` : 'טרם הוזן מידע';
+        }
+
+        function renderInfoBlock(sid) {
+            const e = entriesOf(sid, 'info')[0];
+            const b = (e && e.body) || {};
+            return `<div class="rounded-2xl border border-red-200 bg-red-50/40 p-3.5 space-y-2">
+                <h4 class="font-extrabold text-red-800">⚠️ מידע חשוב ורגישויות</h4>
+                ${FILE_SECTIONS.info.fields.map(f => fieldInput('info', f, b[f[0]] || '')).join('')}
+                <div class="flex items-center justify-between gap-2">
+                    <span id="fs-info-meta" class="text-[11px] text-slate-500">${infoMeta(e)}</span>
+                    <button type="button" id="fs-save-info" onclick="saveFileEntry('info')" class="px-4 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-xs">שמור מידע</button>
+                </div>
+            </div>`;
+        }
+
+        function renderEntryList(sid, section) {
+            const cfg = FILE_SECTIONS[section];
+            const list = entriesOf(sid, section);
+            if (!list.length) return '<p class="text-xs text-slate-400 text-center py-2">אין עדיין רשומות</p>';
+            return list.map((e, i) => `
+                <div class="rounded-xl border ${i === 0 && cfg.latest ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200'} p-3">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <div class="text-xs font-bold text-slate-500">📅 ${fmtD(e.entry_date)} · ${esc(e.author || '')}${i === 0 && cfg.latest ? ' · <span class="text-blue-700">עדכני</span>' : ''}</div>
+                        <div class="flex gap-1 shrink-0">
+                            <button type="button" onclick="editFileEntry('${e.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">עריכה</button>
+                            <button type="button" onclick="deleteFileEntry('${e.id}')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">מחיקה</button>
+                        </div>
+                    </div>
+                    ${filledFields(section, e).map(f => `<div class="text-sm leading-relaxed"><span class="font-bold text-slate-700">${f[1]}:</span> <span class="text-slate-800">${nl2br(e.body[f[0]])}</span></div>`).join('')}
+                </div>`).join('');
+        }
+
+        function renderSectionBlock(sid, section) {
+            const cfg = FILE_SECTIONS[section];
+            return `<div class="rounded-2xl border border-slate-200 p-3.5 space-y-3">
+                <h4 class="font-extrabold text-slate-900">${cfg.icon} ${cfg.title}</h4>
+                <div id="fs-form-${section}" class="space-y-2 bg-slate-50 rounded-xl p-3">
+                    ${cfg.fields.map(f => fieldInput(section, f)).join('')}
+                    <div class="flex justify-end gap-2">
+                        <button type="button" id="fs-cancel-${section}" onclick="cancelFileEdit('${section}')" class="hidden px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs">ביטול עריכה</button>
+                        <button type="button" id="fs-save-${section}" onclick="saveFileEntry('${section}')" class="px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">${cfg.addLabel}</button>
+                    </div>
+                </div>
+                <div id="fs-list-${section}" class="space-y-2">${renderEntryList(sid, section)}</div>
+            </div>`;
+        }
+
+        function renderFileContent() {
+            const sid = state.fileStudentId;
+            const st = STUDENTS.find(s => s.id === sid) || BASE_STUDENTS.find(s => s.id === sid) || { name: '' };
+            document.getElementById('file-title').textContent = 'תיק אישי – ' + st.name;
+            document.getElementById('file-tabs').innerHTML = FILE_TABS.map(t => `
+                <button type="button" onclick="setFileTab('${t.id}')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold whitespace-nowrap ${t.id === state.fileTab ? 'bg-blue-700 text-white' : 'bg-white text-slate-700 border border-slate-200'}">${t.label}</button>`).join('');
+            document.getElementById('file-content').innerHTML = state.fileTab === 'info'
+                ? renderInfoBlock(sid) + renderSectionBlock(sid, 'status') + renderSectionBlock(sid, 'goals')
+                : renderSectionBlock(sid, state.fileTab);
+        }
+
+        function refreshFileLists() {
+            const sid = state.fileStudentId;
+            LIST_SECTIONS.forEach(sec => {
+                const el = document.getElementById('fs-list-' + sec);
+                if (el) el.innerHTML = renderEntryList(sid, sec);
+            });
+            const meta = document.getElementById('fs-info-meta');
+            if (meta) meta.innerHTML = infoMeta(entriesOf(sid, 'info')[0]);
+        }
+
+        window.openStudentFile = function(sid) {
+            if (!canFiles()) return;
+            state.fileStudentId = sid;
+            state.fileTab = 'info';
+            state.fileEdit = null;
+            fileDateToday();
+            renderFileContent();
+            document.getElementById('file-modal').classList.remove('hidden');
+        };
+        window.closeStudentFile = function() {
+            document.getElementById('file-modal').classList.add('hidden');
+            state.fileStudentId = null;
+            state.fileEdit = null;
+        };
+        window.fileDateToday = function() { document.getElementById('file-date').value = todayISO(); };
+        window.setFileTab = function(t) {
+            state.fileTab = t;
+            state.fileEdit = null;
+            renderFileContent();
+        };
+
+        function resetFileForm(section) {
+            FILE_SECTIONS[section].fields.forEach(f => {
+                const el = document.getElementById(`ff-${section}-${f[0]}`);
+                if (el) el.value = f[2] === 'sel' ? f[3][0] : '';
+            });
+            if (state.fileEdit && state.fileEdit.section === section) state.fileEdit = null;
+            const c = document.getElementById('fs-cancel-' + section);
+            if (c) c.classList.add('hidden');
+            const b = document.getElementById('fs-save-' + section);
+            if (b && section !== 'info') b.textContent = FILE_SECTIONS[section].addLabel;
+        }
+        window.cancelFileEdit = function(section) { resetFileForm(section); fileDateToday(); };
+
+        window.saveFileEntry = async function(section) {
+            if (!canFiles() || !state.db) return;
+            const sid = state.fileStudentId;
+            const cfg = FILE_SECTIONS[section];
+            const body = {};
+            cfg.fields.forEach(f => { body[f[0]] = (document.getElementById(`ff-${section}-${f[0]}`).value || '').trim(); });
+            if (section !== 'info' && !cfg.fields.some(f => f[2] !== 'sel' && body[f[0]])) {
+                showToast('יש למלא לפחות שדה אחד', 'error');
+                return;
+            }
+            const editId = state.fileEdit && state.fileEdit.section === section ? state.fileEdit.id : null;
+            const date = section === 'info' ? todayISO() : (document.getElementById('file-date').value || todayISO());
+            const btn = document.getElementById('fs-save-' + section);
+            if (btn) btn.disabled = true;
+            try {
+                const { data, error } = await state.db.rpc('tet1_file_save', {
+                    p_code: fileCode(), p_id: editId, p_student_id: sid, p_section: section, p_date: date, p_body: body
+                });
+                if (error) throw error;
+                const row = Array.isArray(data) ? data[0] : data;
+                state.files = state.files.filter(x => x.id !== row.id).concat([row]);
+                if (section !== 'info') resetFileForm(section);
+                refreshFileLists();
+                renderFilesGrid();
+                showToast(editId ? 'הרשומה עודכנה' : 'נשמר בתיק');
+            } catch (e) {
+                console.error('file save error:', e);
+                showToast('שגיאה בשמירה', 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        window.editFileEntry = function(id) {
+            const e = state.files.find(x => x.id === id);
+            if (!e) return;
+            const section = e.section;
+            FILE_SECTIONS[section].fields.forEach(f => {
+                const el = document.getElementById(`ff-${section}-${f[0]}`);
+                if (el) el.value = (e.body || {})[f[0]] || (f[2] === 'sel' ? f[3][0] : '');
+            });
+            document.getElementById('file-date').value = e.entry_date;
+            state.fileEdit = { section, id };
+            document.getElementById('fs-cancel-' + section).classList.remove('hidden');
+            document.getElementById('fs-save-' + section).textContent = 'עדכן רשומה';
+            document.getElementById('fs-form-' + section).scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.deleteFileEntry = async function(id) {
+            if (!canFiles() || !state.db) return;
+            const e = state.files.find(x => x.id === id);
+            if (!e || !confirm('למחוק את הרשומה מתאריך ' + fmtD(e.entry_date) + '?')) return;
+            try {
+                const { error } = await state.db.rpc('tet1_file_delete', { p_code: fileCode(), p_id: id });
+                if (error) throw error;
+                state.files = state.files.filter(x => x.id !== id);
+                if (state.fileEdit && state.fileEdit.id === id) resetFileForm(e.section);
+                refreshFileLists();
+                renderFilesGrid();
+                showToast('הרשומה נמחקה');
+            } catch (err) {
+                console.error('file delete error:', err);
+                showToast('שגיאה במחיקה', 'error');
+            }
+        };
+
+        // ----- סיכום תקופתי: וואטסאפ / העתקה / הדפסה -----
+        window.openFileReport = function() {
+            const st = STUDENTS.find(s => s.id === state.fileStudentId) || { name: '' };
+            document.getElementById('report-title').textContent = 'סיכום תקופתי – ' + st.name;
+            document.getElementById('file-report-modal').classList.remove('hidden');
+            setReportPeriod(state.reportPeriod === 'custom' ? 'month' : state.reportPeriod);
+        };
+        window.closeFileReport = function() { document.getElementById('file-report-modal').classList.add('hidden'); };
+
+        window.setReportPeriod = function(kind) {
+            state.reportPeriod = kind;
+            const t = todayISO();
+            const sEl = document.getElementById('rp-start'), eEl = document.getElementById('rp-end');
+            if (kind === 'today') { sEl.value = t; eEl.value = t; }
+            else if (kind === 'month') {
+                const d = new Date();
+                sEl.value = t.slice(0, 8) + '01';
+                eEl.value = formatDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+            } else if (kind === 'year') { sEl.value = getYearStartDateStr(); eEl.value = t; }
+            else if (!sEl.value || !eEl.value) { sEl.value = sEl.value || t; eEl.value = eEl.value || t; }
+            document.querySelectorAll('.rp-btn').forEach(b => {
+                b.className = 'rp-btn px-3 py-1.5 rounded-lg text-xs font-bold border ' + (b.id === 'rp-' + kind ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-300');
+            });
+            buildReport();
+        };
+
+        function reportData() {
+            const sid = state.fileStudentId;
+            let s = document.getElementById('rp-start').value, e = document.getElementById('rp-end').value;
+            if (s && e && s > e) [s, e] = [e, s];
+            const inc = k => document.getElementById('rc-' + k).checked;
+            const st = STUDENTS.find(x => x.id === sid) || { name: '' };
+            const parts = [];
+            if (inc('info')) {
+                const ent = entriesOf(sid, 'info')[0];
+                parts.push({ section: 'info', entries: ent && filledFields('info', ent).length ? [ent] : [], single: true });
+            }
+            if (inc('status')) {
+                ['status', 'goals'].forEach(sec => {
+                    const latest = entriesOf(sid, sec).find(x => x.entry_date <= e);
+                    parts.push({ section: sec, entries: latest ? [latest] : [], single: true });
+                });
+            }
+            ['talk_student', 'talk_parents', 'events'].forEach(sec => {
+                if (!inc(sec)) return;
+                parts.push({ section: sec, entries: entriesOf(sid, sec).filter(x => x.entry_date >= s && x.entry_date <= e).reverse() });
+            });
+            return { name: st.name, start: s, end: e, parts };
+        }
+
+        window.buildReport = function() {
+            const d = reportData();
+            const range = d.start === d.end ? fmtD(d.start) : `${fmtD(d.start)} – ${fmtD(d.end)}`;
+            const lines = [`*סיכום תקופתי – ${d.name}*`, `כיתה ט'1 | ${range}`];
+            d.parts.forEach(p => {
+                const cfg = FILE_SECTIONS[p.section];
+                lines.push('');
+                if (p.single) {
+                    const ent = p.entries[0];
+                    lines.push(`*${cfg.icon} ${cfg.title}*` + (ent && p.section !== 'info' ? ` (${fmtD(ent.entry_date)})` : ''));
+                    if (!ent) lines.push('לא הוזן');
+                    else filledFields(p.section, ent).forEach(f => lines.push(`• ${f[1]}: ${ent.body[f[0]].trim()}`));
+                } else {
+                    lines.push(`*${cfg.icon} ${cfg.title} (${p.entries.length})*`);
+                    if (!p.entries.length) lines.push('אין רשומות בתקופה זו');
+                    p.entries.forEach(ent => {
+                        lines.push(`▫️ ${fmtD(ent.entry_date)}`);
+                        filledFields(p.section, ent).forEach(f => lines.push(`• ${f[1]}: ${ent.body[f[0]].trim()}`));
+                    });
+                }
+            });
+            document.getElementById('report-text').value = lines.join('\n');
+        };
+
+        window.sendReportWhatsapp = function() {
+            const text = document.getElementById('report-text').value.trim();
+            if (!text) return;
+            window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+        };
+
+        window.copyReportText = async function() {
+            const ta = document.getElementById('report-text');
+            try {
+                await navigator.clipboard.writeText(ta.value);
+            } catch (e) {
+                ta.select();
+                document.execCommand('copy');
+            }
+            showToast('הטקסט הועתק');
+        };
+
+        window.printStudentFile = function() {
+            const d = reportData();
+            const range = d.start === d.end ? fmtD(d.start) : `${fmtD(d.start)} – ${fmtD(d.end)}`;
+            const entryHtml = (section, ent) => `
+                <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin:6px 0;break-inside:avoid">
+                    ${section !== 'info' ? `<div style="font-size:11px;color:#475569;font-weight:700;margin-bottom:4px">${fmtD(ent.entry_date)} · ${esc(ent.author || '')}</div>` : ''}
+                    ${filledFields(section, ent).map(f => `<div style="font-size:13px;margin:2px 0"><b>${f[1]}:</b> ${nl2br(ent.body[f[0]])}</div>`).join('')}
+                </div>`;
+            const html = `
+                <div dir="rtl" style="font-family:Arial,sans-serif">
+                    <div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px">
+                        <div style="font-size:22px;font-weight:800">תיק אישי – ${esc(d.name)}</div>
+                        <div style="font-size:12px;color:#334155">כיתה ט'1 תשפ"ז · תקופה: ${range} · הופק: ${fmtD(todayISO())}</div>
+                    </div>
+                    ${d.parts.map(p => {
+                        const cfg = FILE_SECTIONS[p.section];
+                        return `<div style="margin-bottom:14px">
+                            <div style="font-size:16px;font-weight:800;margin-bottom:4px">${cfg.icon} ${cfg.title}${p.single ? '' : ` (${p.entries.length})`}</div>
+                            ${p.entries.length ? p.entries.map(ent => entryHtml(p.section, ent)).join('') : '<div style="font-size:12px;color:#64748b">אין רשומות</div>'}
+                        </div>`;
+                    }).join('')}
+                </div>`;
+            const area = document.getElementById('file-print-area');
+            area.innerHTML = html;
+            const clear = () => { area.innerHTML = ''; window.removeEventListener('afterprint', clear); };
+            window.addEventListener('afterprint', clear);
+            setTimeout(() => window.print(), 50);
+        };
+
+        // ----- ניהול תלמידים וקודים (מחנך בלבד) -----
+        function rosterName(id) {
+            const m = state.roster[id];
+            const b = BASE_STUDENTS.find(s => s.id === id);
+            return (m && m.name) || (b && b.name) || id;
+        }
+        function renderRosterList() {
+            document.getElementById('roster-list').innerHTML = STUDENTS.map(st => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2">
+                    <span class="font-bold text-slate-800">${esc(st.name)}</span>
+                    <div class="flex gap-1 shrink-0">
+                        <button type="button" onclick="rosterNewCode('${st.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">קוד חדש</button>
+                        <button type="button" onclick="removeStudent('${st.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">הסרה</button>
+                    </div>
+                </div>`).join('');
+            const removed = [...new Set([...BASE_STUDENTS.map(s => s.id), ...Object.keys(state.roster)])]
+                .filter(id => state.roster[id] && state.roster[id].removed);
+            document.getElementById('roster-removed-wrap').classList.toggle('hidden', !removed.length);
+            document.getElementById('roster-removed').innerHTML = removed.map(id => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2">
+                    <span class="font-bold text-slate-400">${esc(rosterName(id))}</span>
+                    <button type="button" onclick="restoreStudent('${id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">החזר</button>
+                </div>`).join('');
+        }
+        function rosterMsg(text) {
+            const el = document.getElementById('roster-result');
+            el.textContent = text;
+            el.classList.toggle('hidden', !text);
+        }
+        async function saveRoster(patch) {
+            state.roster = { ...state.roster };
+            Object.entries(patch).forEach(([id, v]) => { state.roster[id] = { ...(state.roster[id] || {}), ...v }; });
+            applyRoster();
+            renderRosterList();
+            refreshActiveView();
+            await setDoc(doc(state.db, 'artifacts', state.appId, 'public', 'data', 'class_meta', 'roster'), { students: patch }, { merge: true });
+        }
+        async function issueCode(id) {
+            const { data, error } = await state.db.rpc('tet1_reset_student_code', { p_student_id: id });
+            if (error) throw error;
+            return data;
+        }
+
+        window.openRosterModal = function() {
+            if (state.role !== 'teacher') return;
+            rosterMsg('');
+            document.getElementById('roster-new-name').value = '';
+            renderRosterList();
+            document.getElementById('roster-modal').classList.remove('hidden');
+        };
+        window.closeRosterModal = function() { document.getElementById('roster-modal').classList.add('hidden'); };
+
+        window.addStudent = async function() {
+            if (state.role !== 'teacher' || !state.db) return;
+            const name = document.getElementById('roster-new-name').value.trim().replace(/\s+/g, ' ');
+            if (name.length < 2) { showToast('יש להזין שם', 'error'); return; }
+            if (STUDENTS.some(s => s.name === name)) { showToast('התלמיד כבר קיים', 'error'); return; }
+            const id = 'st_' + Date.now().toString(36);
+            try {
+                await saveRoster({ [id]: { name, removed: false } });
+                const code = await issueCode(id);
+                document.getElementById('roster-new-name').value = '';
+                rosterMsg(`נוסף: ${name} – קוד כניסה: ${code}`);
+            } catch (e) {
+                console.error('add student error:', e);
+                showToast('שגיאה בהוספת התלמיד', 'error');
+            }
+        };
+
+        window.removeStudent = async function(id) {
+            if (state.role !== 'teacher' || !state.db) return;
+            const name = rosterName(id);
+            if (!confirm(`להסיר את ${name} מהכיתה?\nהקוד שלו יבוטל. הנתונים שלו נשמרים ואפשר להחזיר אותו.`)) return;
+            try {
+                await saveRoster({ [id]: { removed: true } });
+                await state.db.rpc('tet1_delete_student_code', { p_student_id: id });
+                rosterMsg(`${name} הוסר`);
+            } catch (e) {
+                console.error('remove student error:', e);
+                showToast('שגיאה בהסרה', 'error');
+            }
+        };
+
+        window.restoreStudent = async function(id) {
+            if (state.role !== 'teacher' || !state.db) return;
+            try {
+                await saveRoster({ [id]: { removed: false } });
+                const code = await issueCode(id);
+                rosterMsg(`${rosterName(id)} הוחזר – קוד כניסה חדש: ${code}`);
+            } catch (e) {
+                console.error('restore student error:', e);
+                showToast('שגיאה בהחזרה', 'error');
+            }
+        };
+
+        window.rosterNewCode = async function(id) {
+            if (state.role !== 'teacher' || !state.db) return;
+            const name = rosterName(id);
+            if (!confirm(`ליצור קוד חדש ל${name}? הקוד הקודם יפסיק לעבוד.`)) return;
+            try {
+                rosterMsg(`${name}: ${await issueCode(id)}`);
+            } catch (e) {
+                console.error('new code error:', e);
+                showToast('שגיאה ביצירת הקוד', 'error');
+            }
+        };
     </script>
 
 </body></html>
