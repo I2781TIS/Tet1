@@ -21,12 +21,23 @@ create table if not exists public.tet1_codes (
 alter table public.tet1_codes enable row level security;
 revoke all on public.tet1_codes from anon, authenticated;
 
+-- ===== מחנכים: כניסה עם Google או קישור במייל. רק מיילים ברשימה הזו מקבלים הרשאת מחנך =====
+-- הוספת מחנך (מריצים בנפרד, עם המייל האמיתי):  insert into public.tet1_teachers (email) values ('name@gmail.com');
+create table if not exists public.tet1_teachers (
+  email text primary key check (email = lower(email))
+);
+alter table public.tet1_teachers enable row level security;
+revoke all on public.tet1_teachers from anon, authenticated;
+
 -- קודים התחלתיים רק אם עדיין אין קודים. יש להחליף אותם מיד מתוך האתר (הגדרות קודי גישה)
 insert into public.tet1_codes (role, code_hash)
 select r, extensions.crypt(c, extensions.gen_salt('bf'))
 from (values ('teacher', 'SAMI100'), ('counselor', 'FIFA200')) v(r, c)
 where not exists (select 1 from public.tet1_codes)
 on conflict do nothing;
+
+-- למחנך אין יותר קוד – הכניסה שלו רק עם מייל
+delete from public.tet1_codes where role = 'teacher';
 
 -- הקודים הישנים נשמרו בעבר כטקסט גלוי בטבלת הנתונים – מוחקים
 delete from public.tet1_docs where col = 'class_meta' and id = 'access_codes';
@@ -44,7 +55,22 @@ returns text language sql stable security definer set search_path = public, exte
   limit 1
 $$;
 
--- כניסה: מחזיר 'teacher' / 'counselor' או null
+-- האם המשתמש המחובר (Google / קישור במייל) הוא מחנך מורשה
+create or replace function public.tet1_is_teacher()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.tet1_teachers
+    where email = lower(coalesce(auth.jwt() ->> 'email', ''))
+  )
+$$;
+
+-- מחזיר 'teacher' אם המשתמש המחובר מורשה, אחרת null
+create or replace function public.tet1_whoami()
+returns text language sql stable security definer set search_path = public as $$
+  select case when public.tet1_is_teacher() then 'teacher' end
+$$;
+
+-- כניסה עם קוד (מדריך בלבד): מחזיר 'counselor' או null
 create or replace function public.tet1_login(p_code text)
 returns text language plpgsql security definer set search_path = public as $$
 begin
@@ -74,7 +100,7 @@ drop function if exists public.tet1_merge_doc(text, text, jsonb);
 create or replace function public.tet1_merge_doc(p_code text, p_col text, p_id text, p_patch jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.tet1_role_for(p_code) is null then
+  if not public.tet1_is_teacher() and public.tet1_role_for(p_code) is distinct from 'counselor' then
     raise exception 'invalid access code' using errcode = '42501';
   end if;
   if p_col not in ('daily_records', 'weekly_dorm', 'weekly_friends', 'chavruta_records', 'class_meta') then
@@ -89,21 +115,21 @@ begin
 end;
 $$;
 
--- שינוי קודים: רק עם קוד המחנך הנוכחי
-create or replace function public.tet1_set_codes(p_code text, p_teacher text, p_counselor text)
+-- גרסה ישנה (שינוי קוד מחנך) – מבוטלת
+drop function if exists public.tet1_set_codes(text, text, text);
+
+-- שינוי קוד המדריך: רק מחנך מחובר
+create or replace function public.tet1_set_counselor_code(p_counselor text)
 returns void language plpgsql security definer set search_path = public, extensions as $$
-declare t text := public.tet1_normalize_code(p_teacher);
-        c text := public.tet1_normalize_code(p_counselor);
+declare c text := public.tet1_normalize_code(p_counselor);
 begin
-  if public.tet1_role_for(p_code) is distinct from 'teacher' then
+  if not public.tet1_is_teacher() then
     raise exception 'only the teacher can change codes' using errcode = '42501';
   end if;
-  if length(t) < 3 or length(c) < 3 or t = c then
-    raise exception 'invalid codes';
+  if length(c) < 3 then
+    raise exception 'invalid code';
   end if;
-  insert into public.tet1_codes (role, code_hash) values
-    ('teacher', extensions.crypt(t, extensions.gen_salt('bf'))),
-    ('counselor', extensions.crypt(c, extensions.gen_salt('bf')))
+  insert into public.tet1_codes (role, code_hash) values ('counselor', extensions.crypt(c, extensions.gen_salt('bf')))
   on conflict (role) do update set code_hash = excluded.code_hash;
 end;
 $$;
@@ -117,10 +143,13 @@ create policy "tet1 read docs" on public.tet1_docs for select to anon, authentic
 revoke all on function public.tet1_role_for(text) from public, anon, authenticated;
 revoke all on function public.tet1_login(text) from public;
 revoke all on function public.tet1_merge_doc(text, text, text, jsonb) from public;
-revoke all on function public.tet1_set_codes(text, text, text) from public;
+revoke all on function public.tet1_set_counselor_code(text) from public;
+revoke all on function public.tet1_is_teacher() from public, anon, authenticated;
+revoke all on function public.tet1_whoami() from public;
+grant execute on function public.tet1_whoami() to anon, authenticated;
 grant execute on function public.tet1_login(text) to anon, authenticated;
 grant execute on function public.tet1_merge_doc(text, text, text, jsonb) to anon, authenticated;
-grant execute on function public.tet1_set_codes(text, text, text) to anon, authenticated;
+grant execute on function public.tet1_set_counselor_code(text) to anon, authenticated;
 
 -- ===== עדכונים בזמן אמת =====
 do $$ begin

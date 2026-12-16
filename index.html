@@ -82,7 +82,20 @@
                 </button>
             </div>
 
-            <div id="staff-login-form" class="space-y-4">
+            <div id="teacher-login-form" class="space-y-3">
+                <button type="button" onclick="teacherGoogleLogin()" class="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-base border border-slate-300 flex items-center justify-center gap-2.5 btn-press shadow-xs">
+                    <svg class="w-5 h-5" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                    <span>כניסה עם Google</span>
+                </button>
+                <div class="flex items-center gap-3 text-xs text-slate-400 font-medium"><div class="flex-1 border-t border-slate-200"></div>או קישור למייל<div class="flex-1 border-t border-slate-200"></div></div>
+                <input type="email" id="teacher-email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" onkeydown="if(event.key==='Enter') teacherMagicLink()" class="w-full px-4 py-3.5 rounded-2xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none text-base font-medium transition-all text-center">
+                <button type="button" onclick="teacherMagicLink()" class="w-full py-3.5 px-5 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-base shadow-lg shadow-blue-700/25 btn-press">
+                    שלח לי קישור כניסה
+                </button>
+                <div id="teacher-login-msg" class="hidden text-sm font-semibold rounded-xl px-3.5 py-2.5 text-center"></div>
+            </div>
+
+            <div id="staff-login-form" class="hidden space-y-4">
                 <div>
                     <label for="access-code" class="block text-sm font-bold text-slate-700 mb-1.5">קוד גישה</label>
                     <input type="password" id="access-code" autocomplete="off" placeholder="הזן קוד גישה באנגלית..." onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-4 py-3.5 rounded-2xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none text-base font-medium transition-all text-center tracking-wider">
@@ -418,22 +431,18 @@
     <div id="access-settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden">
             <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-                <h3 class="text-lg font-extrabold text-slate-900">הגדרות קודי גישה (מחנך בלבד)</h3>
+                <h3 class="text-lg font-extrabold text-slate-900">קוד גישה למדריך (מחנך בלבד)</h3>
                 <button type="button" onclick="closeAccessSettingsModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
             </div>
             <div class="p-5 space-y-4">
-                <p class="text-xs text-slate-600 leading-relaxed">ניתן להחליף כאן את קודי הגישה באנגלית בכל עת. הקודים החדשים נשמרים מיד בענן וחוסמים את הקודים הישנים.</p>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">קוד כניסת מחנך (הרשאה מלאה)</label>
-                    <input type="text" id="input-teacher-code" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 outline-none font-bold text-sm text-left" dir="ltr" placeholder="קוד חדש למחנך">
-                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">המחנך נכנס עם המייל. כאן אפשר להחליף את קוד הכניסה של המדריך / מנהל (באנגלית, לפחות 3 תווים). הקוד החדש נשמר מוצפן בענן והקוד הישן מפסיק לעבוד מיד.</p>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">קוד כניסת מדריך / מנהל (הרשאה מלאה)</label>
                     <input type="text" id="input-counselor-code" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 outline-none font-bold text-sm text-left" dir="ltr" placeholder="קוד חדש למדריך">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="closeAccessSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">ביטול</button>
-                    <button type="button" onclick="saveAccessCodes()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow-xs">שמור קודים בענן</button>
+                    <button type="button" onclick="saveAccessCodes()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow-xs">שמור קוד</button>
                 </div>
             </div>
         </div>
@@ -580,6 +589,10 @@
                 state.db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
                 state.user = { anonymous: true };
                 startRealtimeListeners();
+                state.db.auth.onAuthStateChange((event) => {
+                    if (event === 'SIGNED_IN') setTimeout(checkTeacherSession, 0);
+                });
+                checkTeacherSession();
             } catch (err) {
                 console.error('Supabase init error:', err);
                 document.getElementById('sync-status').innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span> שגיאת חיבור לענן';
@@ -775,6 +788,8 @@
             const counselorBtn = document.getElementById('role-tab-counselor');
             document.getElementById('login-error').classList.add('hidden');
 
+            document.getElementById('teacher-login-form').classList.toggle('hidden', tab !== 'teacher');
+            document.getElementById('staff-login-form').classList.toggle('hidden', tab === 'teacher');
             if (tab === 'teacher') {
                 teacherBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-xs';
                 counselorBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
@@ -798,7 +813,7 @@
             try {
                 const { data: role, error } = await state.db.rpc('tet1_login', { p_code: normalized });
                 if (error) throw error;
-                if (role === 'teacher' || role === 'counselor') {
+                if (role === 'counselor') {
                     state.authCode = normalized;
                     enterSystem(role);
                 } else {
@@ -809,6 +824,54 @@
                 showToast('שגיאה בבדיקת הקוד – בדוק את החיבור לאינטרנט', 'error');
             }
         };
+
+        // ===== כניסת מחנך: Google או קישור במייל (Supabase Auth) =====
+        function teacherMsg(text, kind) {
+            const el = document.getElementById('teacher-login-msg');
+            if (!el) return;
+            el.textContent = text;
+            el.className = 'text-sm font-semibold rounded-xl px-3.5 py-2.5 text-center ' + (kind === 'error'
+                ? 'text-red-700 bg-red-50 border border-red-200'
+                : 'text-emerald-800 bg-emerald-50 border border-emerald-200');
+        }
+        const authRedirectUrl = () => location.origin + location.pathname;
+
+        window.teacherGoogleLogin = async function() {
+            if (!state.db) { teacherMsg('אין חיבור לענן', 'error'); return; }
+            const { error } = await state.db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: authRedirectUrl() } });
+            if (error) { console.error(error); teacherMsg('הכניסה עם Google עדיין לא הוגדרה', 'error'); }
+        };
+
+        window.teacherMagicLink = async function() {
+            const email = (document.getElementById('teacher-email').value || '').trim().toLowerCase();
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { teacherMsg('נא להזין כתובת מייל תקינה', 'error'); return; }
+            if (!state.db) { teacherMsg('אין חיבור לענן', 'error'); return; }
+            teacherMsg('שולח...', 'ok');
+            const { error } = await state.db.auth.signInWithOtp({ email, options: { emailRedirectTo: authRedirectUrl() } });
+            if (error) {
+                console.error(error);
+                teacherMsg(error.status === 429 ? 'נשלחו יותר מדי קישורים. נסה שוב בעוד כמה דקות' : 'שליחת הקישור נכשלה', 'error');
+                return;
+            }
+            teacherMsg('נשלח קישור כניסה ל-' + email + '. פתח את המייל ולחץ על הקישור.', 'ok');
+        };
+
+        // נקרא בטעינה ואחרי חזרה מ-Google / מהקישור במייל
+        async function checkTeacherSession() {
+            if (!state.db || state.role) return;
+            const { data } = await state.db.auth.getSession();
+            if (!data || !data.session) return;
+            const { data: role, error } = await state.db.rpc('tet1_whoami');
+            if (!error && role === 'teacher') {
+                state.authCode = null;
+                enterSystem('teacher');
+            } else {
+                const email = data.session.user && data.session.user.email;
+                await state.db.auth.signOut();
+                selectRoleTab('teacher');
+                teacherMsg('המייל ' + (email || '') + ' לא מורשה להיכנס כמחנך', 'error');
+            }
+        }
 
         window.enterAsStudent = function() {
             enterSystem('student');
@@ -854,6 +917,7 @@
         }
 
         window.logout = function() {
+            if (state.role === 'teacher' && state.db) state.db.auth.signOut();
             state.role = null;
             state.authCode = null;
             document.getElementById('access-code').value = '';
@@ -865,7 +929,6 @@
         // הגדרות קודי גישה למחנך
         window.openAccessSettingsModal = function() {
             if (state.role !== 'teacher') return;
-            document.getElementById('input-teacher-code').value = '';
             document.getElementById('input-counselor-code').value = '';
             document.getElementById('access-settings-modal').classList.remove('hidden');
         };
@@ -876,14 +939,9 @@
 
         window.saveAccessCodes = async function() {
             if (state.role !== 'teacher') return;
-            const tCode = document.getElementById('input-teacher-code').value.trim().toUpperCase();
             const cCode = document.getElementById('input-counselor-code').value.trim().toUpperCase();
-            if (tCode.length < 3 || cCode.length < 3) {
+            if (cCode.length < 3) {
                 showToast('יש להזין קוד באורך 3 תווים לפחות', 'error');
-                return;
-            }
-            if (tCode === cCode) {
-                showToast('קוד המחנך וקוד המדריך חייבים להיות שונים', 'error');
                 return;
             }
             if (!state.db) {
@@ -891,14 +949,13 @@
                 return;
             }
             try {
-                const { error } = await state.db.rpc('tet1_set_codes', { p_code: state.authCode, p_teacher: tCode, p_counselor: cCode });
+                const { error } = await state.db.rpc('tet1_set_counselor_code', { p_counselor: cCode });
                 if (error) throw error;
-                state.authCode = tCode;
                 closeAccessSettingsModal();
-                showToast('קודי הגישה עודכנו בהצלחה!');
+                showToast('קוד המדריך עודכן בהצלחה!');
             } catch (e) {
                 console.error('Save codes error:', e);
-                showToast('שגיאה בשמירת הקודים לענן', 'error');
+                showToast('שגיאה בשמירת הקוד לענן', 'error');
             }
         };
 
