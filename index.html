@@ -600,10 +600,16 @@
                 state.db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
                 state.user = { anonymous: true };
                 startRealtimeListeners();
+                // חזרה מ-Google / מקישור במייל = כניסה חדשה
+                const freshRedirect = /access_token=|[?&]code=/.test(location.hash + location.search);
                 state.db.auth.onAuthStateChange((event) => {
-                    if (event === 'SIGNED_IN') setTimeout(checkTeacherSession, 0);
+                    if (event === 'SIGNED_IN') setTimeout(() => checkTeacherSession(freshRedirect), 0);
                 });
-                checkTeacherSession();
+                checkTeacherSession(freshRedirect);
+                // אם האפליקציה נשארה פתוחה – יציאה אוטומטית כשעוברות 24 שעות
+                const expireCheck = () => { if (state.role === 'teacher' && teacherSessionExpired()) { logout(); teacherMsg('עברו 24 שעות מהכניסה. יש להיכנס שוב עם קוד', 'error'); } };
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) expireCheck(); });
+                setInterval(expireCheck, 60 * 1000);
             } catch (err) {
                 console.error('Supabase init error:', err);
                 document.getElementById('sync-status').innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span> שגיאת חיבור לענן';
@@ -902,7 +908,7 @@
                 teacherMsg('הקוד שגוי או שפג תוקפו', 'error');
                 return;
             }
-            await checkTeacherSession();
+            await checkTeacherSession(true);
         };
 
         window.teacherBackToEmail = function() {
@@ -912,10 +918,30 @@
         };
 
         // נקרא בטעינה ואחרי חזרה מ-Google / מהקישור במייל
-        async function checkTeacherSession() {
+        // כניסת מחנך נשמרת במכשיר ל-24 שעות מרגע הכניסה עם הקוד
+        const TEACHER_SESSION_MS = 24 * 60 * 60 * 1000;
+        const TEACHER_LOGIN_KEY = 'tet1_teacher_login_at';
+        function getTeacherLoginAt() {
+            try { return Number(localStorage.getItem(TEACHER_LOGIN_KEY)) || 0; } catch (e) { return 0; }
+        }
+        function setTeacherLoginAt(v) {
+            try { v ? localStorage.setItem(TEACHER_LOGIN_KEY, String(v)) : localStorage.removeItem(TEACHER_LOGIN_KEY); } catch (e) {}
+        }
+        function teacherSessionExpired() {
+            const at = getTeacherLoginAt();
+            return !at || (Date.now() - at) > TEACHER_SESSION_MS;
+        }
+
+        async function checkTeacherSession(fresh = false) {
             if (!state.db || state.role) return;
             const { data } = await state.db.auth.getSession();
             if (!data || !data.session) return;
+            if (fresh) setTeacherLoginAt(Date.now());
+            if (teacherSessionExpired()) {
+                await state.db.auth.signOut();
+                setTeacherLoginAt(0);
+                return;
+            }
             const { data: role, error } = await state.db.rpc('tet1_whoami');
             if (!error && role === 'teacher') {
                 state.authCode = null;
@@ -923,6 +949,7 @@
                 enterSystem('teacher');
             } else {
                 const email = data.session.user && data.session.user.email;
+                setTeacherLoginAt(0);
                 await state.db.auth.signOut();
                 selectRoleTab('teacher');
                 teacherMsg('המייל ' + (email || '') + ' לא מורשה להיכנס כמחנך', 'error');
@@ -973,7 +1000,7 @@
         }
 
         window.logout = function() {
-            if (state.role === 'teacher' && state.db) state.db.auth.signOut();
+            if (state.role === 'teacher' && state.db) { state.db.auth.signOut(); setTeacherLoginAt(0); }
             state.role = null;
             state.authCode = null;
             document.getElementById('access-code').value = '';
