@@ -126,13 +126,18 @@
                 </div>
             </div>
 
-            <button type="button" onclick="enterAsStudent()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base border border-slate-200/80 flex items-center justify-center gap-2 btn-press">
+            <button type="button" id="student-entry-btn" onclick="enterAsStudent()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base border border-slate-200/80 flex items-center justify-center gap-2 btn-press">
                 <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
                 </svg>
                 <span>כניסת תלמיד</span>
             </button>
+            <div id="student-login-form" class="hidden space-y-3 mt-3">
+                <input type="text" id="student-code" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="הקוד האישי שלך" onkeydown="if(event.key==='Enter') handleStudentLogin()" class="w-full px-4 py-3.5 rounded-2xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none text-xl font-bold tracking-[0.3em] transition-all text-center">
+                <button type="button" onclick="handleStudentLogin()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-base btn-press">כניסה</button>
+                <div id="student-login-error" class="hidden text-sm font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-center"></div>
+            </div>
             <a href="install.html" class="mt-5 block text-center text-sm font-bold text-blue-700 hover:text-blue-800">📲 איך מתקינים כאפליקציה בטלפון?</a>
         </div>
     </div>
@@ -442,7 +447,7 @@
     <div id="access-settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden">
             <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-                <h3 class="text-lg font-extrabold text-slate-900">קוד גישה למדריך (מחנך בלבד)</h3>
+                <h3 class="text-lg font-extrabold text-slate-900">קודי גישה (מחנך בלבד)</h3>
                 <button type="button" onclick="closeAccessSettingsModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
             </div>
             <div class="p-5 space-y-4">
@@ -450,6 +455,15 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">קוד כניסת מדריך / מנהל (הרשאה מלאה)</label>
                     <input type="text" id="input-counselor-code" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 outline-none font-bold text-sm text-left" dir="ltr" placeholder="קוד חדש למדריך">
+                </div>
+                <div class="pt-3 border-t border-slate-200 space-y-2">
+                    <label class="block text-xs font-bold text-slate-700">קוד אישי לתלמיד</label>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">יצירת קוד חדש מבטלת את הקוד הקודם של התלמיד.</p>
+                    <div class="flex gap-2">
+                        <select id="reset-student-select" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white"></select>
+                        <button type="button" onclick="resetStudentCode()" class="shrink-0 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs">קוד חדש</button>
+                    </div>
+                    <div id="reset-student-result" class="hidden text-center text-sm font-bold rounded-xl px-3 py-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200"></div>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="closeAccessSettingsModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">ביטול</button>
@@ -605,7 +619,7 @@
                 state.db.auth.onAuthStateChange((event) => {
                     if (event === 'SIGNED_IN') setTimeout(() => checkTeacherSession(freshRedirect), 0);
                 });
-                checkTeacherSession(freshRedirect);
+                checkTeacherSession(freshRedirect).finally(() => setTimeout(restoreStudentSession, 0));
                 // אם האפליקציה נשארה פתוחה – יציאה אוטומטית כשעוברות 24 שעות
                 const expireCheck = () => { if (state.role === 'teacher' && teacherSessionExpired()) { logout(); teacherMsg('עברו 24 שעות מהכניסה. יש להיכנס שוב עם קוד', 'error'); } };
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) expireCheck(); });
@@ -956,9 +970,46 @@
             }
         }
 
+        // ===== כניסת תלמיד: קוד אישי. התלמיד רואה רק את הנתונים של עצמו =====
+        const STUDENT_KEY = 'tet1_student_id';
         window.enterAsStudent = function() {
-            enterSystem('student');
+            const form = document.getElementById('student-login-form');
+            form.classList.remove('hidden');
+            document.getElementById('student-code').focus();
         };
+
+        window.handleStudentLogin = async function() {
+            const code = (document.getElementById('student-code').value || '').replace(/\s+/g, '');
+            const errEl = document.getElementById('student-login-error');
+            const showErr = (t) => { errEl.textContent = t; errEl.classList.remove('hidden'); };
+            errEl.classList.add('hidden');
+            if (code.length < 4) { showErr('נא להקליד את הקוד האישי'); return; }
+            if (!state.db) { showErr('אין חיבור לענן'); return; }
+            try {
+                const { data: sid, error } = await state.db.rpc('tet1_student_login', { p_code: code });
+                if (error) throw error;
+                if (!sid || !STUDENTS.some(s => s.id === sid)) { showErr('קוד שגוי. נסה שנית.'); return; }
+                try { localStorage.setItem(STUDENT_KEY, sid); } catch (e) {}
+                document.getElementById('student-code').value = '';
+                enterStudent(sid);
+            } catch (e) {
+                console.error('Student login error:', e);
+                showErr('שגיאה בבדיקת הקוד – בדוק את החיבור לאינטרנט');
+            }
+        };
+
+        function enterStudent(sid) {
+            state.studentId = sid;
+            enterSystem('student');
+        }
+
+        // תלמיד שכבר נכנס במכשיר הזה נכנס ישר
+        function restoreStudentSession() {
+            if (state.role) return;
+            let sid = null;
+            try { sid = localStorage.getItem(STUDENT_KEY); } catch (e) {}
+            if (sid && STUDENTS.some(s => s.id === sid)) enterStudent(sid);
+        }
 
         function enterSystem(role) {
             state.role = role;
@@ -1001,6 +1052,8 @@
 
         window.logout = function() {
             if (state.role === 'teacher' && state.db) { state.db.auth.signOut(); setTeacherLoginAt(0); }
+            if (state.role === 'student') { try { localStorage.removeItem(STUDENT_KEY); } catch (e) {} }
+            state.studentId = null;
             state.role = null;
             state.authCode = null;
             document.getElementById('access-code').value = '';
@@ -1013,7 +1066,28 @@
         window.openAccessSettingsModal = function() {
             if (state.role !== 'teacher') return;
             document.getElementById('input-counselor-code').value = '';
+            const sel = document.getElementById('reset-student-select');
+            sel.innerHTML = STUDENTS.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+            document.getElementById('reset-student-result').classList.add('hidden');
             document.getElementById('access-settings-modal').classList.remove('hidden');
+        };
+
+        window.resetStudentCode = async function() {
+            if (state.role !== 'teacher' || !state.db) return;
+            const sid = document.getElementById('reset-student-select').value;
+            const st = STUDENTS.find(s => s.id === sid);
+            if (!st) return;
+            if (!confirm('ליצור קוד חדש ל' + st.name + '? הקוד הקודם יפסיק לעבוד.')) return;
+            const out = document.getElementById('reset-student-result');
+            try {
+                const { data: code, error } = await state.db.rpc('tet1_reset_student_code', { p_student_id: sid });
+                if (error) throw error;
+                out.textContent = st.name + ': ' + code;
+                out.classList.remove('hidden');
+            } catch (e) {
+                console.error('Reset student code error:', e);
+                showToast('שגיאה ביצירת הקוד', 'error');
+            }
         };
 
         window.closeAccessSettingsModal = function() {
@@ -1530,7 +1604,10 @@
             const weekDormData = state.weeklyDormRecords[sundayStr] || {};
             const weekFriendsData = state.weeklyFriendsRecords[sundayStr] || {};
 
-            const filtered = STUDENTS.filter(s => nameMatches(s.name, query));
+            const filtered = isReadonly
+                ? STUDENTS.filter(s => s.id === state.studentId)
+                : STUDENTS.filter(s => nameMatches(s.name, query));
+            document.getElementById('daily-search').classList.toggle('hidden', isReadonly);
             if (filtered.length === 0) {
                 container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 font-bold">לא נמצאו תלמידים התואמים לחיפוש.</div>`;
                 return;

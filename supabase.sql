@@ -134,6 +134,49 @@ begin
 end;
 $$;
 
+-- ===== קודי תלמידים: לכל תלמיד קוד אישי (שמור מוצפן) =====
+create table if not exists public.tet1_student_codes (
+  student_id text primary key,
+  code_hash  text not null
+);
+alter table public.tet1_student_codes enable row level security;
+revoke all on public.tet1_student_codes from anon, authenticated;
+
+-- כניסת תלמיד: מחזיר את מזהה התלמיד או null
+create or replace function public.tet1_student_login(p_code text)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare c text := public.tet1_normalize_code(p_code);
+        sid text;
+begin
+  perform pg_sleep(0.3); -- מאט ניחושים
+  if length(c) < 4 then return null; end if;
+  select student_id into sid from public.tet1_student_codes
+  where code_hash = extensions.crypt(c, code_hash) limit 1;
+  return sid;
+end;
+$$;
+
+-- איפוס קוד לתלמיד (מחנך מחובר בלבד): מחזיר את הקוד החדש
+create or replace function public.tet1_reset_student_code(p_student_id text)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare c text;
+begin
+  if not public.tet1_is_teacher() then
+    raise exception 'only the teacher can reset codes' using errcode = '42501';
+  end if;
+  if p_student_id !~ '^st_[0-9]{2}$' then
+    raise exception 'invalid student';
+  end if;
+  loop
+    c := lpad((floor(random() * 900000) + 100000)::int::text, 6, '0');
+    exit when not exists (select 1 from public.tet1_student_codes where code_hash = extensions.crypt(c, code_hash));
+  end loop;
+  insert into public.tet1_student_codes (student_id, code_hash) values (p_student_id, extensions.crypt(c, extensions.gen_salt('bf')))
+  on conflict (student_id) do update set code_hash = excluded.code_hash;
+  return c;
+end;
+$$;
+
 -- ===== הרשאות =====
 alter table public.tet1_docs enable row level security;
 grant select on public.tet1_docs to anon, authenticated;
@@ -150,6 +193,10 @@ grant execute on function public.tet1_whoami() to anon, authenticated;
 grant execute on function public.tet1_login(text) to anon, authenticated;
 grant execute on function public.tet1_merge_doc(text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.tet1_set_counselor_code(text) to anon, authenticated;
+revoke all on function public.tet1_student_login(text) from public;
+revoke all on function public.tet1_reset_student_code(text) from public;
+grant execute on function public.tet1_student_login(text) to anon, authenticated;
+grant execute on function public.tet1_reset_student_code(text) to anon, authenticated;
 
 -- ===== עדכונים בזמן אמת =====
 do $$ begin
