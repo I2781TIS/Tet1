@@ -73,12 +73,15 @@
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">כיתה ט'1 תשפ"ז</h1>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl mb-5">
-                <button type="button" id="role-tab-teacher" onclick="selectRoleTab('teacher')" class="py-2.5 px-3 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-xs">
+            <div class="grid grid-cols-3 gap-1.5 p-1.5 bg-slate-100 rounded-2xl mb-5">
+                <button type="button" id="role-tab-teacher" onclick="selectRoleTab('teacher')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white text-blue-700 shadow-xs">
                     כניסת מחנך
                 </button>
-                <button type="button" id="role-tab-counselor" onclick="selectRoleTab('counselor')" class="py-2.5 px-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+                <button type="button" id="role-tab-counselor" onclick="selectRoleTab('counselor')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
                     מדריך / מנהל
+                </button>
+                <button type="button" id="role-tab-student" onclick="selectRoleTab('student')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
+                    כניסת תלמיד
                 </button>
             </div>
 
@@ -117,25 +120,10 @@
                 </button>
             </div>
 
-            <div class="relative my-6">
-                <div class="absolute inset-0 flex items-center">
-                    <div class="w-full border-t border-slate-200"></div>
-                </div>
-                <div class="relative flex justify-center text-xs">
-                    <span class="px-3 bg-white text-slate-400 font-medium">או</span>
-                </div>
-            </div>
-
-            <button type="button" id="student-entry-btn" onclick="enterAsStudent()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base border border-slate-200/80 flex items-center justify-center gap-2 btn-press">
-                <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                </svg>
-                <span>כניסת תלמיד</span>
-            </button>
-            <div id="student-login-form" class="hidden space-y-3 mt-3">
-                <input type="text" id="student-code" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="הקוד האישי שלך" onkeydown="if(event.key==='Enter') handleStudentLogin()" class="w-full px-4 py-3.5 rounded-2xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none text-xl font-bold tracking-[0.3em] transition-all text-center">
-                <button type="button" onclick="handleStudentLogin()" class="w-full py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-base btn-press">כניסה</button>
+            <div id="student-login-form" class="hidden space-y-3">
+                <label for="student-code" class="block text-sm font-bold text-slate-700">קוד אישי</label>
+                <input type="text" id="student-code" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="הקוד האישי שלך" onkeydown="if(event.key==='Enter') handleStudentLogin()" class="w-full px-4 py-3.5 rounded-2xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 outline-none text-xl font-bold tracking-[0.3em] placeholder:tracking-normal placeholder:text-base placeholder:font-medium transition-all text-center">
+                <button type="button" onclick="handleStudentLogin()" class="w-full py-3.5 px-5 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-base shadow-lg shadow-blue-700/25 btn-press">כניסה</button>
                 <div id="student-login-error" class="hidden text-sm font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 text-center"></div>
             </div>
             <a href="install.html" class="mt-5 block text-center text-sm font-bold text-blue-700 hover:text-blue-800">📲 איך מתקינים כאפליקציה בטלפון?</a>
@@ -995,19 +983,15 @@
         // מסך כניסה והרשאות
         window.selectRoleTab = function(tab) {
             state.selectedRoleTab = tab;
-            const teacherBtn = document.getElementById('role-tab-teacher');
-            const counselorBtn = document.getElementById('role-tab-counselor');
             document.getElementById('login-error').classList.add('hidden');
-
             document.getElementById('teacher-login-form').classList.toggle('hidden', tab !== 'teacher');
-            document.getElementById('staff-login-form').classList.toggle('hidden', tab === 'teacher');
-            if (tab === 'teacher') {
-                teacherBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-xs';
-                counselorBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
-            } else {
-                counselorBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all bg-white text-blue-700 shadow-xs';
-                teacherBtn.className = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:text-slate-900';
-            }
+            document.getElementById('staff-login-form').classList.toggle('hidden', tab !== 'counselor');
+            document.getElementById('student-login-form').classList.toggle('hidden', tab !== 'student');
+            ['teacher', 'counselor', 'student'].forEach(t => {
+                document.getElementById('role-tab-' + t).className = 'py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all ' +
+                    (t === tab ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900');
+            });
+            if (tab === 'student') document.getElementById('student-code').focus();
         };
 
         window.handleLogin = async function() {
@@ -1136,11 +1120,7 @@
 
         // ===== כניסת תלמיד: קוד אישי. התלמיד רואה רק את הנתונים של עצמו =====
         const STUDENT_KEY = 'tet1_student_id';
-        window.enterAsStudent = function() {
-            const form = document.getElementById('student-login-form');
-            form.classList.remove('hidden');
-            document.getElementById('student-code').focus();
-        };
+        window.enterAsStudent = function() { selectRoleTab('student'); };
 
         window.handleStudentLogin = async function() {
             const code = (document.getElementById('student-code').value || '').replace(/\s+/g, '');
