@@ -229,12 +229,11 @@ create index if not exists tet1_file_entries_student on public.tet1_file_entries
 alter table public.tet1_file_entries enable row level security;
 revoke all on table public.tet1_file_entries from public, anon, authenticated;
 
--- מי מחובר: 'מחנך' / 'מדריך' / null
+-- רק המחנך (הרב) רואה ועורך תיקים אישיים
 create or replace function public.tet1_file_author(p_code text)
 returns text language plpgsql stable security definer set search_path = public as $$
 begin
   if public.tet1_is_teacher() then return 'מחנך'; end if;
-  if public.tet1_role_for(p_code) = 'counselor' then return 'מדריך'; end if;
   return null;
 end;
 $$;

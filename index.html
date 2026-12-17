@@ -445,7 +445,7 @@
                 <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <h2 class="text-base sm:text-lg font-extrabold text-slate-900">תיקים אישיים</h2>
-                        <p class="text-xs text-slate-500">מידע רגיש – גלוי רק למחנך ולמדריך. לחץ על תלמיד לפתיחת התיק.</p>
+                        <p class="text-xs text-slate-500">מידע רגיש – גלוי רק למחנך. לחץ על תלמיד לפתיחת התיק.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <input type="text" id="files-search" oninput="renderFilesGrid()" placeholder="חיפוש תלמיד..." class="px-3.5 py-2 rounded-xl border border-slate-300 focus:border-blue-600 outline-none text-sm w-full sm:w-52">
@@ -761,7 +761,7 @@
                 state.db.auth.onAuthStateChange((event) => {
                     if (event === 'SIGNED_IN') setTimeout(() => checkTeacherSession(freshRedirect), 0);
                 });
-                checkTeacherSession(freshRedirect).finally(() => setTimeout(restoreStudentSession, 0));
+                checkTeacherSession(freshRedirect).finally(() => setTimeout(restoreSavedSession, 0));
                 // אם האפליקציה נשארה פתוחה – יציאה אוטומטית כשעוברות 24 שעות
                 const expireCheck = () => { if (state.role === 'teacher' && teacherSessionExpired()) { logout(); teacherMsg('עברו 24 שעות מהכניסה. יש להיכנס שוב עם קוד', 'error'); } };
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) expireCheck(); });
@@ -1010,6 +1010,7 @@
                 if (error) throw error;
                 if (role === 'counselor') {
                     state.authCode = normalized;
+                    try { localStorage.setItem(COUNSELOR_KEY, normalized); } catch (e) {}
                     enterSystem(role);
                 } else {
                     errorEl.classList.remove('hidden');
@@ -1219,6 +1220,7 @@
             if (state.role === 'student') { try { localStorage.removeItem(STUDENT_KEY); localStorage.removeItem(EDITOR_CODE_KEY); } catch (e) {} }
             state.studentEditor = false;
             state.studentCode = null;
+            if (state.role === 'counselor') { try { localStorage.removeItem(COUNSELOR_KEY); } catch (e) {} }
             state.studentId = null;
             state.role = null;
             state.authCode = null;
@@ -1287,6 +1289,7 @@
         // ניווט בין לשוניות
         window.switchTab = function(tabName) {
             if (state.role === 'student' && (tabName === 'summary' || tabName === 'files')) return;
+            if (tabName === 'files' && state.role !== 'teacher') return;
             if (tabName === 'files') loadFiles();
             state.currentTab = tabName;
             ['daily', 'chavruta', 'summary', 'files'].forEach(t => {
@@ -1301,6 +1304,7 @@
                     btn.className = 'tab-btn px-4 py-3 text-sm font-bold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-all';
                 }
             });
+            document.getElementById('nav-tab-files').classList.toggle('hidden', state.role !== 'teacher');
             refreshActiveView();
         };
 
@@ -2960,7 +2964,7 @@
         const todayISO = () => formatDateStr(new Date());
         const fmtD = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '';
         const fileCode = () => state.role === 'counselor' ? state.authCode : null;
-        const canFiles = () => state.role === 'teacher' || state.role === 'counselor';
+        const canFiles = () => state.role === 'teacher';
 
         function entriesOf(sid, section) {
             return state.files.filter(e => e.student_id === sid && e.section === section)
@@ -3446,6 +3450,7 @@
             document.getElementById('btn-mode-topic').textContent = isEditor ? 'סימון לכיתה (אחראי)' : 'סימון מהיר לפי נושא';
             document.getElementById('daily-mode-hint').textContent = isEditor ? 'כל סימון שלך נרשם ונראה למחנך' : 'ניתן לחזור לכל תאריך עבר ולתקן או למחוק סימון בלחיצה חוזרת';
             document.getElementById('btn-change-log').classList.toggle('hidden', !isStaff);
+            document.getElementById('nav-tab-files').classList.toggle('hidden', state.role !== 'teacher');
             if (state.role === 'student' && !isEditor && state.dailyViewMode === 'topic') setDailyViewMode('students');
         }
 
@@ -3508,6 +3513,23 @@
                 showToast('שגיאה בעדכון', 'error');
             }
         };
+
+        // ================= שמירת כניסה במכשיר (לא מתנתקים ברענון) =================
+        const COUNSELOR_KEY = 'tet1_counselor_code';
+        async function restoreSavedSession() {
+            if (state.role) return;
+            let code = null;
+            try { code = localStorage.getItem(COUNSELOR_KEY); } catch (e) {}
+            if (code && state.db) {
+                try {
+                    const { data: role } = await state.db.rpc('tet1_login', { p_code: code });
+                    if (state.role) return;
+                    if (role === 'counselor') { state.authCode = code; enterSystem('counselor'); return; }
+                    try { localStorage.removeItem(COUNSELOR_KEY); } catch (e) {}
+                } catch (e) { console.error('Counselor restore error:', e); }
+            }
+            restoreStudentSession();
+        }
     </script>
 
 </body></html>
