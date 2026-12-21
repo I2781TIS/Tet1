@@ -4167,12 +4167,32 @@
             try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; }
         }
         async function passkeyCall(payload, authToken) {
-            const r = await fetch(PASSKEY_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, ...(authToken ? { Authorization: 'Bearer ' + authToken } : {}) }, body: JSON.stringify(payload) });
+            // אימות רץ ליד בסיס הנתונים (טוקיו) כדי לחסוך הלוך-חזור
+            const url = payload.action === 'auth-options' ? PASSKEY_FN : PASSKEY_FN + '?forceFunctionRegion=ap-northeast-1';
+            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, ...(authToken ? { Authorization: 'Bearer ' + authToken } : {}) }, body: JSON.stringify(payload) });
             const data = await r.json().catch(() => ({}));
             if (!r.ok) { const e = new Error(data.error || 'error'); e.status = r.status; throw e; }
             return data;
         }
         const deviceName = () => { const ua = navigator.userAgent; return /iPhone/.test(ua) ? 'אייפון' : /iPad/.test(ua) ? 'אייפד' : /Android/.test(ua) ? 'אנדרואיד' : /Mac/.test(ua) ? 'מק' : /Windows/.test(ua) ? 'מחשב Windows' : 'מכשיר'; };
+
+        // האתגר נטען מראש, כך שחלון טביעת האצבע נפתח מיד בלחיצה
+        let pkOptions = null;
+        function prefetchPasskeyOptions() {
+            const ids = localPasskeys().map(p => p.id);
+            if (!ids.length) { pkOptions = null; return null; }
+            const at = Date.now();
+            const pr = passkeyCall({ action: 'auth-options', ids }).then(o => ({ o, at }));
+            pkOptions = { pr, at };
+            pr.catch(() => { if (pkOptions && pkOptions.pr === pr) pkOptions = null; });
+            return pr;
+        }
+        async function getPasskeyOptions() {
+            const c = pkOptions;
+            pkOptions = null;
+            if (c && Date.now() - c.at < 4 * 60_000) { try { return (await c.pr).o; } catch (e) {} }
+            return (await prefetchPasskeyOptions()).o;
+        }
 
         async function updatePasskeyLoginUI() {
             const list = localPasskeys();
@@ -4181,6 +4201,7 @@
             if (show) {
                 const roles = [...new Set(list.map(p => ROLE_LABEL[p.role]))];
                 document.getElementById('passkey-login-label').textContent = 'כניסה עם טביעת אצבע / Face ID' + (roles.length === 1 ? ` (${roles[0]})` : '');
+                if (!state.role) prefetchPasskeyOptions();
             }
         }
         function passkeyMsg(t) {
@@ -4195,7 +4216,7 @@
             const btn = document.getElementById('passkey-login-btn');
             btn.disabled = true; passkeyMsg('');
             try {
-                const o = await passkeyCall({ action: 'auth-options', ids: list.map(p => p.id) });
+                const o = await getPasskeyOptions();
                 const cred = await navigator.credentials.get({ publicKey: { ...o, challenge: u2b(o.challenge), allowCredentials: (o.allowCredentials || []).map(c => ({ ...c, id: u2b(c.id) })) } });
                 const r = cred.response;
                 const res = await passkeyCall({ action: 'auth-verify', response: {
@@ -4223,7 +4244,10 @@
                 } else if (e.name === 'NotAllowedError' || e.name === 'AbortError') {
                     passkeyMsg('');
                 } else passkeyMsg('הכניסה נכשלה. נסה שוב או היכנס עם קוד.');
-            } finally { btn.disabled = false; }
+            } finally {
+                btn.disabled = false;
+                if (!state.role) prefetchPasskeyOptions();
+            }
         };
 
         function passkeyRoleKey() { return state.role === 'student' ? 'student:' + state.studentId : state.role; }
@@ -4287,6 +4311,9 @@
             showToast('כל הכניסות הביומטריות נמחקו');
         };
         updatePasskeyLoginUI();
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && !state.role && localPasskeys().length && (!pkOptions || Date.now() - pkOptions.at > 4 * 60_000)) prefetchPasskeyOptions();
+        });
     </script>
 
 </body></html>

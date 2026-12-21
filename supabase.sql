@@ -1080,6 +1080,48 @@ do $$ begin
   end if;
 end $$;
 
+-- כניסה ביומטרית מהירה: שתי קריאות לבסיס הנתונים בלבד בכל כניסה
+create or replace function public.tet1_passkey_begin(p_id text, p_challenge text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare pk jsonb;
+begin
+  delete from public.tet1_webauthn_challenges where created_at < now() - interval '10 minutes';
+  insert into public.tet1_webauthn_challenges (challenge, kind) values (p_challenge, 'auth') on conflict do nothing;
+  if not found then return jsonb_build_object('error', 'replay'); end if;
+  select to_jsonb(p) into pk from public.tet1_passkeys p where p.id = p_id;
+  return coalesce(pk, jsonb_build_object('error', 'unknown'));
+end;
+$$;
+
+create or replace function public.tet1_passkey_finish(p_id text, p_counter bigint, p_ip text, p_ua text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r public.tet1_passkeys; ses jsonb;
+begin
+  update public.tet1_passkeys set counter = p_counter, last_used = now() where id = p_id returning * into r;
+  if r.id is null then return jsonb_build_object('error', 'unknown'); end if;
+  if r.role = 'teacher' then
+    if not exists (select 1 from public.tet1_teachers where email = r.email) then return jsonb_build_object('error', 'not allowed'); end if;
+    insert into public.tet1_audit (actor, action, detail, ip, ua) values ('מחנך', 'login', 'biometric', left(p_ip, 60), left(p_ua, 300));
+    return jsonb_build_object('role', 'teacher', 'email', r.email);
+  end if;
+  ses := public.tet1_session_issue(r.role, r.student_id, p_ip, p_ua);
+  if ses is null then
+    delete from public.tet1_passkeys where id = p_id;
+    return jsonb_build_object('error', 'not allowed');
+  end if;
+  return ses;
+end;
+$$;
+
+revoke all on function public.tet1_passkey_begin(text, text) from public, anon, authenticated;
+revoke all on function public.tet1_passkey_finish(text, bigint, text, text) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.tet1_passkey_begin(text, text) to service_role;
+    grant execute on function public.tet1_passkey_finish(text, bigint, text, text) to service_role;
+  end if;
+end $$;
+
 -- המחנך: כמה מכשירים רשומים לכניסה ביומטרית, ומחיקה
 create or replace function public.tet1_passkeys_summary()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
