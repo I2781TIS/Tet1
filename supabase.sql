@@ -202,6 +202,8 @@ create table if not exists public.tet1_webauthn_challenges (
 );
 alter table public.tet1_webauthn_challenges enable row level security;
 revoke all on table public.tet1_webauthn_challenges from public, anon, authenticated;
+alter table public.tet1_passkeys add column if not exists counselor text;
+alter table public.tet1_webauthn_challenges add column if not exists counselor text;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant select, insert, update, delete on public.tet1_passkeys, public.tet1_webauthn_challenges to service_role;
@@ -223,6 +225,29 @@ create table if not exists public.tet1_sessions (
 );
 alter table public.tet1_sessions enable row level security;
 revoke all on table public.tet1_sessions from public, anon, authenticated;
+alter table public.tet1_sessions add column if not exists counselor text;
+
+-- ===== מדריכים: לכל מדריך שם וקוד משלו (הקוד שמור מוצפן) =====
+create table if not exists public.tet1_counselor_codes (
+  name      text primary key check (length(name) between 1 and 30),
+  code_hash text not null
+);
+alter table public.tet1_counselor_codes enable row level security;
+revoke all on public.tet1_counselor_codes from public, anon, authenticated;
+-- הקוד המשותף הישן עובר למדריך הראשון (שי), ואז נמחק מהטבלה הישנה
+insert into public.tet1_counselor_codes (name, code_hash)
+select 'שי', code_hash from public.tet1_codes where role = 'counselor'
+on conflict (name) do nothing;
+delete from public.tet1_codes where role = 'counselor';
+
+-- איזה מדריך שייך לקוד הזה (או null)
+create or replace function public.tet1_counselor_for(p_code text)
+returns text language sql stable security definer set search_path = public, extensions as $$
+  select name from public.tet1_counselor_codes
+  where code_hash = extensions.crypt(public.tet1_normalize_code(p_code), code_hash)
+  limit 1
+$$;
+revoke all on function public.tet1_counselor_for(text) from public, anon, authenticated;
 
 create or replace function public.tet1_hash_token(p_token text)
 returns text language sql immutable as $$
@@ -251,7 +276,7 @@ declare r public.tet1_sessions;
 begin
   if public.tet1_is_teacher() then return public.tet1_staff_title(); end if;
   r := public.tet1_session_row(p_token);
-  if r.role = 'counselor' then return 'מדריך'; end if;
+  if r.role = 'counselor' then return 'מדריך ' || coalesce(r.counselor, ''); end if;
   if r.role = 'student' then return 'תלמיד ' || r.student_id; end if;
   return 'לא מזוהה';
 end;
@@ -271,12 +296,13 @@ revoke all on function public.tet1_session_touch(text) from public, anon, authen
 create or replace function public.tet1_session_start(p_kind text, p_code text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare c text := public.tet1_normalize_code(p_code);
-        sid text; tok text; h json;
+        sid text; tok text; h json; cname text;
 begin
   perform public.tet1_guard();
   perform pg_sleep(0.3); -- מאט ניחושים
   if p_kind = 'counselor' then
-    if public.tet1_role_for(c) is distinct from 'counselor' then sid := null; else sid := ''; end if;
+    cname := public.tet1_counselor_for(c);
+    sid := case when cname is null then null else '' end;
   elsif p_kind = 'student' and length(c) >= 4 then
     select student_id into sid from public.tet1_student_codes where code_hash = extensions.crypt(c, code_hash) limit 1;
   end if;
@@ -287,14 +313,14 @@ begin
   end if;
   tok := 'S.' || translate(encode(extensions.gen_random_bytes(32), 'base64'), '+/=', '-_');
   begin h := nullif(current_setting('request.headers', true), '')::json; exception when others then h := null; end;
-  insert into public.tet1_sessions (token_hash, role, student_id, ip, ua)
-  values (public.tet1_hash_token(tok), p_kind, nullif(sid, ''), public.tet1_client_ip(), left(coalesce(h->>'user-agent', ''), 300));
+  insert into public.tet1_sessions (token_hash, role, student_id, counselor, ip, ua)
+  values (public.tet1_hash_token(tok), p_kind, nullif(sid, ''), cname, public.tet1_client_ip(), left(coalesce(h->>'user-agent', ''), 300));
   delete from public.tet1_sessions where created_at < now() - interval '8 hours' or last_seen < now() - interval '30 minutes';
-  perform public.tet1_audit_add(case when p_kind = 'counselor' then 'מדריך' else 'תלמיד ' || sid end, 'login', null);
+  perform public.tet1_audit_add(case when p_kind = 'counselor' then 'מדריך ' || cname else 'תלמיד ' || sid end, 'login', null);
   perform set_config('tet1.purge', 'on', true);
   delete from public.tet1_audit where at < now() - interval '2 years';
   perform set_config('tet1.purge', 'off', true);
-  return jsonb_build_object('role', p_kind, 'token', tok, 'student_id', nullif(sid, ''),
+  return jsonb_build_object('role', p_kind, 'token', tok, 'student_id', nullif(sid, ''), 'counselor', cname,
     'editor', exists (select 1 from public.tet1_student_editors e where e.student_id = sid));
 end;
 $$;
@@ -307,7 +333,7 @@ begin
   r := public.tet1_session_row(p_token);
   if r.token_hash is null then return null; end if;
   perform public.tet1_session_touch(p_token);
-  return jsonb_build_object('role', r.role, 'student_id', r.student_id,
+  return jsonb_build_object('role', r.role, 'student_id', r.student_id, 'counselor', r.counselor,
     'editor', exists (select 1 from public.tet1_student_editors e where e.student_id = r.student_id));
 end;
 $$;
@@ -433,24 +459,51 @@ $$;
 drop function if exists public.tet1_set_codes(text, text, text);
 
 -- שינוי קוד המדריך: רק מחנך מחובר
-create or replace function public.tet1_set_counselor_code(p_counselor text)
+drop function if exists public.tet1_set_counselor_code(text);
+-- הוספת מדריך או החלפת הקוד שלו (מחנך / מנהל בלבד)
+create or replace function public.tet1_set_counselor_code(p_name text, p_code text)
 returns void language plpgsql security definer set search_path = public, extensions as $$
-declare c text := public.tet1_normalize_code(p_counselor);
+declare c text := public.tet1_normalize_code(p_code); n text := btrim(coalesce(p_name, ''));
 begin
   if not public.tet1_is_teacher() then
     raise exception 'only the teacher can change codes' using errcode = '42501';
   end if;
+  if length(n) < 1 or length(n) > 30 then raise exception 'name required' using errcode = '22023'; end if;
   -- מדיניות סיסמאות: לפחות 8 תווים, אותיות וספרות
   if length(c) < 8 or c !~ '[A-Z]' or c !~ '[0-9]' then
     raise exception 'weak code: at least 8 characters with letters and digits' using errcode = '22023';
   end if;
-  insert into public.tet1_codes (role, code_hash) values ('counselor', extensions.crypt(c, extensions.gen_salt('bf')))
-  on conflict (role) do update set code_hash = excluded.code_hash;
-  delete from public.tet1_sessions where role = 'counselor';
-  delete from public.tet1_passkeys where role = 'counselor';
-  perform public.tet1_audit_add(public.tet1_staff_title(), 'counselor code changed', null);
+  if exists (select 1 from public.tet1_counselor_codes where name <> n and code_hash = extensions.crypt(c, code_hash))
+     or exists (select 1 from public.tet1_student_codes where code_hash = extensions.crypt(c, code_hash)) then
+    raise exception 'code in use' using errcode = '23505';
+  end if;
+  insert into public.tet1_counselor_codes (name, code_hash) values (n, extensions.crypt(c, extensions.gen_salt('bf')))
+  on conflict (name) do update set code_hash = excluded.code_hash;
+  delete from public.tet1_sessions where role = 'counselor' and counselor = n;
+  delete from public.tet1_passkeys where role = 'counselor' and counselor = n;
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'counselor code changed', n);
 end;
 $$;
+
+create or replace function public.tet1_delete_counselor(p_name text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.tet1_is_teacher() then raise exception 'only the teacher' using errcode = '42501'; end if;
+  delete from public.tet1_counselor_codes where name = p_name;
+  delete from public.tet1_sessions where role = 'counselor' and counselor = p_name;
+  delete from public.tet1_passkeys where role = 'counselor' and counselor = p_name;
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'counselor deleted', p_name);
+end;
+$$;
+
+create or replace function public.tet1_list_counselors()
+returns setof text language sql stable security definer set search_path = public as $$
+  select name from public.tet1_counselor_codes where public.tet1_is_teacher() order by name
+$$;
+revoke all on function public.tet1_delete_counselor(text) from public, anon;
+revoke all on function public.tet1_list_counselors() from public, anon;
+grant execute on function public.tet1_delete_counselor(text) to authenticated;
+grant execute on function public.tet1_list_counselors() to authenticated;
 
 -- ===== קודי תלמידים: לכל תלמיד קוד אישי (שמור מוצפן) =====
 create table if not exists public.tet1_student_codes (
@@ -496,13 +549,13 @@ drop function if exists public.tet1_student_login(text);
 
 revoke all on function public.tet1_role_for(text) from public, anon, authenticated;
 revoke all on function public.tet1_merge_doc(text, text, text, jsonb) from public;
-revoke all on function public.tet1_set_counselor_code(text) from public;
+revoke all on function public.tet1_set_counselor_code(text, text) from public;
 revoke all on function public.tet1_is_teacher() from public, anon, authenticated;
 revoke all on function public.tet1_whoami() from public;
 grant execute on function public.tet1_whoami() to anon, authenticated;
 grant execute on function public.tet1_merge_doc(text, text, text, jsonb) to anon, authenticated;
-revoke all on function public.tet1_set_counselor_code(text) from anon;
-grant execute on function public.tet1_set_counselor_code(text) to authenticated;
+revoke all on function public.tet1_set_counselor_code(text, text) from anon;
+grant execute on function public.tet1_set_counselor_code(text, text) to authenticated;
 revoke all on function public.tet1_reset_student_code(text) from public;
 revoke all on function public.tet1_reset_student_code(text) from anon;
 grant execute on function public.tet1_reset_student_code(text) to authenticated;
@@ -1049,28 +1102,31 @@ declare r public.tet1_sessions;
 begin
   r := public.tet1_session_row(p_token);
   if r.token_hash is null then return null; end if;
-  return jsonb_build_object('role', r.role, 'student_id', r.student_id);
+  return jsonb_build_object('role', r.role, 'student_id', r.student_id, 'counselor', r.counselor);
 end;
 $$;
 
 -- פתיחת חיבור אחרי אימות ביומטרי מוצלח (מדריך / תלמיד)
-create or replace function public.tet1_session_issue(p_role text, p_student_id text, p_ip text, p_ua text)
+drop function if exists public.tet1_session_issue(text, text, text, text);
+create or replace function public.tet1_session_issue(p_role text, p_student_id text, p_ip text, p_ua text, p_counselor text default null)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare tok text;
 begin
   if p_role = 'counselor' then
-    if not exists (select 1 from public.tet1_codes where role = 'counselor') then return null; end if;
+    if not exists (select 1 from public.tet1_counselor_codes where name = p_counselor) then return null; end if;
   elsif p_role = 'student' then
     if not exists (select 1 from public.tet1_student_codes where student_id = p_student_id) then return null; end if;
   else
     return null;
   end if;
   tok := 'S.' || translate(encode(extensions.gen_random_bytes(32), 'base64'), '+/=', '-_');
-  insert into public.tet1_sessions (token_hash, role, student_id, ip, ua)
-  values (public.tet1_hash_token(tok), p_role, case when p_role = 'student' then p_student_id end, left(p_ip, 60), left(p_ua, 300));
+  insert into public.tet1_sessions (token_hash, role, student_id, counselor, ip, ua)
+  values (public.tet1_hash_token(tok), p_role, case when p_role = 'student' then p_student_id end,
+          case when p_role = 'counselor' then p_counselor end, left(p_ip, 60), left(p_ua, 300));
   insert into public.tet1_audit (actor, action, detail, ip, ua)
-  values (case when p_role = 'counselor' then 'מדריך' else 'תלמיד ' || p_student_id end, 'login', 'biometric', left(p_ip, 60), left(p_ua, 300));
+  values (case when p_role = 'counselor' then 'מדריך ' || p_counselor else 'תלמיד ' || p_student_id end, 'login', 'biometric', left(p_ip, 60), left(p_ua, 300));
   return jsonb_build_object('role', p_role, 'token', tok, 'student_id', case when p_role = 'student' then p_student_id end,
+    'counselor', case when p_role = 'counselor' then p_counselor end,
     'editor', exists (select 1 from public.tet1_student_editors e where e.student_id = p_student_id));
 end;
 $$;
@@ -1081,12 +1137,12 @@ returns void language sql security definer set search_path = public as $$
 $$;
 
 revoke all on function public.tet1_passkey_identity(text) from public, anon, authenticated;
-revoke all on function public.tet1_session_issue(text, text, text, text) from public, anon, authenticated;
+revoke all on function public.tet1_session_issue(text, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.tet1_passkey_log(text, text, text, text, text) from public, anon, authenticated;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.tet1_passkey_identity(text) to service_role;
-    grant execute on function public.tet1_session_issue(text, text, text, text) to service_role;
+    grant execute on function public.tet1_session_issue(text, text, text, text, text) to service_role;
     grant execute on function public.tet1_passkey_log(text, text, text, text, text) to service_role;
   end if;
 end $$;
@@ -1116,7 +1172,7 @@ begin
     values ((select title from public.tet1_teachers where email = r.email), 'login', 'biometric', left(p_ip, 60), left(p_ua, 300));
     return jsonb_build_object('role', 'teacher', 'email', r.email);
   end if;
-  ses := public.tet1_session_issue(r.role, r.student_id, p_ip, p_ua);
+  ses := public.tet1_session_issue(r.role, r.student_id, p_ip, p_ua, r.counselor);
   if ses is null then
     delete from public.tet1_passkeys where id = p_id;
     return jsonb_build_object('error', 'not allowed');
