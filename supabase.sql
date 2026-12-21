@@ -28,6 +28,9 @@ create table if not exists public.tet1_teachers (
 );
 alter table public.tet1_teachers enable row level security;
 revoke all on public.tet1_teachers from anon, authenticated;
+-- תפקיד לתצוגה וליומן: 'מחנך' או 'מנהל' (אותן הרשאות). הוספת מנהל:
+-- insert into public.tet1_teachers (email, title) values ('name@example.com', 'מנהל');
+alter table public.tet1_teachers add column if not exists title text not null default 'מחנך' check (title in ('מחנך', 'מנהל'));
 
 -- קודים התחלתיים רק אם עדיין אין קודים. יש להחליף אותם מיד מתוך האתר (הגדרות קודי גישה)
 insert into public.tet1_codes (role, code_hash)
@@ -67,6 +70,14 @@ returns boolean language sql stable security definer set search_path = public as
                where s.id::text = auth.jwt() ->> 'session_id' and s.created_at > now() - interval '8 hours')
   )
 $$;
+
+-- 'מחנך' / 'מנהל' של המשתמש המחובר (לרישום ביומן)
+create or replace function public.tet1_staff_title()
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce((select title from public.tet1_teachers where email = lower(coalesce(auth.jwt() ->> 'email', ''))), 'מחנך')
+$$;
+revoke all on function public.tet1_staff_title() from public, anon;
+grant execute on function public.tet1_staff_title() to authenticated;
 
 -- מחזיר 'teacher' אם המשתמש המחובר מורשה, אחרת null
 create or replace function public.tet1_whoami()
@@ -238,7 +249,7 @@ create or replace function public.tet1_actor(p_token text)
 returns text language plpgsql stable security definer set search_path = public as $$
 declare r public.tet1_sessions;
 begin
-  if public.tet1_is_teacher() then return 'מחנך'; end if;
+  if public.tet1_is_teacher() then return public.tet1_staff_title(); end if;
   r := public.tet1_session_row(p_token);
   if r.role = 'counselor' then return 'מדריך'; end if;
   if r.role = 'student' then return 'תלמיד ' || r.student_id; end if;
@@ -330,7 +341,7 @@ begin
   delete from public.tet1_sessions;
   get diagnostics n = row_count;
   delete from public.tet1_passkeys where role in ('counselor', 'student');
-  perform public.tet1_audit_add('מחנך', 'end all sessions', n::text);
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'end all sessions', n::text);
   return n;
 end;
 $$;
@@ -339,7 +350,7 @@ $$;
 create or replace function public.tet1_teacher_mark_login()
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.tet1_is_teacher() then perform public.tet1_audit_add('מחנך', 'login', null); end if;
+  if public.tet1_is_teacher() then perform public.tet1_audit_add(public.tet1_staff_title(), 'login', null); end if;
 end;
 $$;
 
@@ -437,7 +448,7 @@ begin
   on conflict (role) do update set code_hash = excluded.code_hash;
   delete from public.tet1_sessions where role = 'counselor';
   delete from public.tet1_passkeys where role = 'counselor';
-  perform public.tet1_audit_add('מחנך', 'counselor code changed', null);
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'counselor code changed', null);
 end;
 $$;
 
@@ -469,7 +480,7 @@ begin
   on conflict (student_id) do update set code_hash = excluded.code_hash;
   delete from public.tet1_sessions where student_id = p_student_id;
   delete from public.tet1_passkeys where role = 'student' and student_id = p_student_id;
-  perform public.tet1_audit_add('מחנך', 'student code reset', p_student_id);
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'student code reset', p_student_id);
   return c;
 end;
 $$;
@@ -506,7 +517,7 @@ begin
   delete from public.tet1_student_codes where student_id = p_student_id;
   delete from public.tet1_sessions where student_id = p_student_id;
   delete from public.tet1_passkeys where role = 'student' and student_id = p_student_id;
-  perform public.tet1_audit_add('מחנך', 'student code deleted', p_student_id);
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'student code deleted', p_student_id);
 end;
 $$;
 revoke all on function public.tet1_delete_student_code(text) from public;
@@ -532,7 +543,7 @@ revoke all on table public.tet1_file_entries from public, anon, authenticated;
 create or replace function public.tet1_file_author(p_code text)
 returns text language plpgsql stable security definer set search_path = public as $$
 begin
-  if public.tet1_is_teacher() then return 'מחנך'; end if;
+  if public.tet1_is_teacher() then return public.tet1_staff_title(); end if;
   return null;
 end;
 $$;
@@ -812,7 +823,7 @@ begin
   else
     delete from public.tet1_student_editors where student_id = p_student_id;
   end if;
-  perform public.tet1_audit_add('מחנך', case when p_on then 'editor on' else 'editor off' end, p_student_id);
+  perform public.tet1_audit_add(public.tet1_staff_title(), case when p_on then 'editor on' else 'editor off' end, p_student_id);
 end;
 $$;
 
@@ -896,7 +907,7 @@ begin
     where id = p_id returning * into r;
     if r.id is null then raise exception 'event not found'; end if;
   end if;
-  perform public.tet1_audit_add('מחנך', case when p_id is null then 'event added' else 'event edited' end, null);
+  perform public.tet1_audit_add(public.tet1_staff_title(), case when p_id is null then 'event added' else 'event edited' end, null);
   return r;
 end;
 $$;
@@ -908,7 +919,7 @@ begin
     raise exception 'no access' using errcode = '42501';
   end if;
   delete from public.tet1_events where id = p_id;
-  perform public.tet1_audit_add('מחנך', 'event deleted', null);
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'event deleted', null);
 end;
 $$;
 
@@ -1101,7 +1112,8 @@ begin
   if r.id is null then return jsonb_build_object('error', 'unknown'); end if;
   if r.role = 'teacher' then
     if not exists (select 1 from public.tet1_teachers where email = r.email) then return jsonb_build_object('error', 'not allowed'); end if;
-    insert into public.tet1_audit (actor, action, detail, ip, ua) values ('מחנך', 'login', 'biometric', left(p_ip, 60), left(p_ua, 300));
+    insert into public.tet1_audit (actor, action, detail, ip, ua)
+    values ((select title from public.tet1_teachers where email = r.email), 'login', 'biometric', left(p_ip, 60), left(p_ua, 300));
     return jsonb_build_object('role', 'teacher', 'email', r.email);
   end if;
   ses := public.tet1_session_issue(r.role, r.student_id, p_ip, p_ua);
@@ -1142,7 +1154,7 @@ begin
   elsif p_scope = 'all' then delete from public.tet1_passkeys;
   else raise exception 'invalid scope'; end if;
   get diagnostics n = row_count;
-  perform public.tet1_audit_add('מחנך', 'passkeys cleared', p_scope || ': ' || n);
+  perform public.tet1_audit_add(public.tet1_staff_title(), 'passkeys cleared', p_scope || ': ' || n);
   return n;
 end;
 $$;
