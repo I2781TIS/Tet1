@@ -1208,7 +1208,7 @@ begin
      and exists (select 1 from pg_extension where extname = 'pg_net') then
     perform cron.schedule('tet1-reminders', '* * * * *', $job$
       select net.http_post(
-        url := 'https://udwhjuljjxlkzudazywv.supabase.co/functions/v1/tet1-reminders',
+        url := 'https://sdkqmbkjpdupjhquacgi.supabase.co/functions/v1/tet1-reminders',
         headers := jsonb_build_object('Content-Type', 'application/json',
           'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'tet1_cron_secret')),
         body := '{}'::jsonb,

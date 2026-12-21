@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://udwhjuljjxlkzudazywv.supabase.co wss://udwhjuljjxlkzudazywv.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://sdkqmbkjpdupjhquacgi.supabase.co wss://sdkqmbkjpdupjhquacgi.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
     <meta name="referrer" content="no-referrer">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1d4ed8">
@@ -783,8 +783,8 @@
 
         // ===== חיבור ל-Supabase =====
         // הכנס כאן את כתובת הפרויקט ואת ה-anon / publishable key (Project Settings → API)
-        const SUPABASE_URL = 'https://udwhjuljjxlkzudazywv.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_yCiyMainhuGA3YRA9oL6nA_0-vUA1de';
+        const SUPABASE_URL = 'https://sdkqmbkjpdupjhquacgi.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_CHUhAzVs4WDcCXeDYXePCg_hHEDJdBR';
 
         // שכבת תאימות: מימוש doc / setDoc / collection / onSnapshot מעל טבלת docs ב-Supabase
         const collection = (db, ...path) => ({ col: path[path.length - 1] });
@@ -4167,8 +4167,8 @@
             try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; }
         }
         async function passkeyCall(payload, authToken) {
-            // אימות רץ ליד בסיס הנתונים (טוקיו) כדי לחסוך הלוך-חזור
-            const url = payload.action === 'auth-options' ? PASSKEY_FN : PASSKEY_FN + '?forceFunctionRegion=ap-northeast-1';
+            // אימות רץ ליד בסיס הנתונים (פריז) כדי לחסוך הלוך-חזור
+            const url = payload.action === 'auth-options' ? PASSKEY_FN : PASSKEY_FN + '?forceFunctionRegion=eu-west-3';
             const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, ...(authToken ? { Authorization: 'Bearer ' + authToken } : {}) }, body: JSON.stringify(payload) });
             const data = await r.json().catch(() => ({}));
             if (!r.ok) { const e = new Error(data.error || 'error'); e.status = r.status; throw e; }

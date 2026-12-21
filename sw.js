@@ -1,5 +1,5 @@
 // Service worker: network-first so updates show immediately; falls back to cache when offline.
-const CACHE = 'tet1-v31';
+const CACHE = 'tet1-v32';
 const CORE = ['./', './index.html', './install.html', './privacy.html', './manifest.json', './vendor/supabase.js?v=2.45.4', './icons/logo-320.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
