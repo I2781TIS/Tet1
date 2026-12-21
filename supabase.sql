@@ -165,6 +165,39 @@ $$;
 revoke all on function public.tet1_audit_add(text, text, text) from public, anon, authenticated;
 revoke all on function public.tet1_log_protect() from public, anon, authenticated;
 
+-- ===== כניסה ביומטרית (Passkeys): טביעת אצבע / Face ID במקום קוד בכל פעם =====
+-- המפתח הפרטי נשאר בשבב המאובטח של הטלפון ולא יוצא ממנו. בשרת נשמר רק המפתח הציבורי.
+create table if not exists public.tet1_passkeys (
+  id          text primary key,
+  public_key  text not null,
+  counter     bigint not null default 0,
+  transports  text[],
+  role        text not null check (role in ('teacher', 'counselor', 'student')),
+  student_id  text,
+  email       text,
+  device      text,
+  created_at  timestamptz not null default now(),
+  last_used   timestamptz
+);
+alter table public.tet1_passkeys enable row level security;
+revoke all on table public.tet1_passkeys from public, anon, authenticated;
+create table if not exists public.tet1_webauthn_challenges (
+  challenge  text primary key,
+  kind       text not null check (kind in ('register', 'auth')),
+  role       text,
+  student_id text,
+  email      text,
+  created_at timestamptz not null default now()
+);
+alter table public.tet1_webauthn_challenges enable row level security;
+revoke all on table public.tet1_webauthn_challenges from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant select, insert, update, delete on public.tet1_passkeys, public.tet1_webauthn_challenges to service_role;
+    grant select on public.tet1_teachers to service_role;
+  end if;
+end $$;
+
 -- ===== תקן משרד החינוך: חיבורים (Session) עם תוקף =====
 -- בכניסה עם קוד, השרת מנפיק אסימון אקראי. במכשיר נשמר רק האסימון (לא הקוד), והוא פג אחרי
 -- 30 דקות בלי פעילות או 8 שעות מהכניסה (סעיפים 4.1.6, 4.1.7 בתקן)
@@ -296,6 +329,7 @@ begin
   if not public.tet1_is_teacher() then raise exception 'no access' using errcode = '42501'; end if;
   delete from public.tet1_sessions;
   get diagnostics n = row_count;
+  delete from public.tet1_passkeys where role in ('counselor', 'student');
   perform public.tet1_audit_add('מחנך', 'end all sessions', n::text);
   return n;
 end;
@@ -402,6 +436,7 @@ begin
   insert into public.tet1_codes (role, code_hash) values ('counselor', extensions.crypt(c, extensions.gen_salt('bf')))
   on conflict (role) do update set code_hash = excluded.code_hash;
   delete from public.tet1_sessions where role = 'counselor';
+  delete from public.tet1_passkeys where role = 'counselor';
   perform public.tet1_audit_add('מחנך', 'counselor code changed', null);
 end;
 $$;
@@ -433,6 +468,7 @@ begin
   insert into public.tet1_student_codes (student_id, code_hash) values (p_student_id, extensions.crypt(c, extensions.gen_salt('bf')))
   on conflict (student_id) do update set code_hash = excluded.code_hash;
   delete from public.tet1_sessions where student_id = p_student_id;
+  delete from public.tet1_passkeys where role = 'student' and student_id = p_student_id;
   perform public.tet1_audit_add('מחנך', 'student code reset', p_student_id);
   return c;
 end;
@@ -469,6 +505,7 @@ begin
   end if;
   delete from public.tet1_student_codes where student_id = p_student_id;
   delete from public.tet1_sessions where student_id = p_student_id;
+  delete from public.tet1_passkeys where role = 'student' and student_id = p_student_id;
   perform public.tet1_audit_add('מחנך', 'student code deleted', p_student_id);
 end;
 $$;
@@ -991,6 +1028,86 @@ do $$ begin
     grant execute on function public.tet1_push_remove(text) to service_role;
   end if;
 end $$;
+
+
+-- ===== כניסה ביומטרית: פונקציות לשרת בלבד (Edge Function tet1-passkey) =====
+-- מי מחובר לפי אסימון (לרישום טביעת אצבע)
+create or replace function public.tet1_passkey_identity(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare r public.tet1_sessions;
+begin
+  r := public.tet1_session_row(p_token);
+  if r.token_hash is null then return null; end if;
+  return jsonb_build_object('role', r.role, 'student_id', r.student_id);
+end;
+$$;
+
+-- פתיחת חיבור אחרי אימות ביומטרי מוצלח (מדריך / תלמיד)
+create or replace function public.tet1_session_issue(p_role text, p_student_id text, p_ip text, p_ua text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare tok text;
+begin
+  if p_role = 'counselor' then
+    if not exists (select 1 from public.tet1_codes where role = 'counselor') then return null; end if;
+  elsif p_role = 'student' then
+    if not exists (select 1 from public.tet1_student_codes where student_id = p_student_id) then return null; end if;
+  else
+    return null;
+  end if;
+  tok := 'S.' || translate(encode(extensions.gen_random_bytes(32), 'base64'), '+/=', '-_');
+  insert into public.tet1_sessions (token_hash, role, student_id, ip, ua)
+  values (public.tet1_hash_token(tok), p_role, case when p_role = 'student' then p_student_id end, left(p_ip, 60), left(p_ua, 300));
+  insert into public.tet1_audit (actor, action, detail, ip, ua)
+  values (case when p_role = 'counselor' then 'מדריך' else 'תלמיד ' || p_student_id end, 'login', 'biometric', left(p_ip, 60), left(p_ua, 300));
+  return jsonb_build_object('role', p_role, 'token', tok, 'student_id', case when p_role = 'student' then p_student_id end,
+    'editor', exists (select 1 from public.tet1_student_editors e where e.student_id = p_student_id));
+end;
+$$;
+
+create or replace function public.tet1_passkey_log(p_actor text, p_action text, p_detail text, p_ip text, p_ua text)
+returns void language sql security definer set search_path = public as $$
+  insert into public.tet1_audit (actor, action, detail, ip, ua) values (left(p_actor, 60), left(p_action, 80), left(p_detail, 300), left(p_ip, 60), left(p_ua, 300))
+$$;
+
+revoke all on function public.tet1_passkey_identity(text) from public, anon, authenticated;
+revoke all on function public.tet1_session_issue(text, text, text, text) from public, anon, authenticated;
+revoke all on function public.tet1_passkey_log(text, text, text, text, text) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.tet1_passkey_identity(text) to service_role;
+    grant execute on function public.tet1_session_issue(text, text, text, text) to service_role;
+    grant execute on function public.tet1_passkey_log(text, text, text, text, text) to service_role;
+  end if;
+end $$;
+
+-- המחנך: כמה מכשירים רשומים לכניסה ביומטרית, ומחיקה
+create or replace function public.tet1_passkeys_summary()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.tet1_is_teacher() then return null; end if;
+  return jsonb_build_object(
+    'teacher', (select count(*) from public.tet1_passkeys where role = 'teacher'),
+    'counselor', (select count(*) from public.tet1_passkeys where role = 'counselor'),
+    'student', (select count(*) from public.tet1_passkeys where role = 'student'));
+end;
+$$;
+create or replace function public.tet1_passkeys_clear(p_scope text)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.tet1_is_teacher() then raise exception 'no access' using errcode = '42501'; end if;
+  if p_scope = 'teacher' then delete from public.tet1_passkeys where role = 'teacher';
+  elsif p_scope = 'all' then delete from public.tet1_passkeys;
+  else raise exception 'invalid scope'; end if;
+  get diagnostics n = row_count;
+  perform public.tet1_audit_add('מחנך', 'passkeys cleared', p_scope || ': ' || n);
+  return n;
+end;
+$$;
+revoke all on function public.tet1_passkeys_summary() from public, anon;
+revoke all on function public.tet1_passkeys_clear(text) from public, anon;
+grant execute on function public.tet1_passkeys_summary() to authenticated;
+grant execute on function public.tet1_passkeys_clear(text) to authenticated;
 
 -- ===== קריאת נתונים לפי תפקיד (במקום קריאה ציבורית) =====
 -- מחנך ומדריך: כל נתוני הכיתה. תלמיד: רק הנתונים שלו, רשימת השמות והטבלה של 10 הראשונים.
