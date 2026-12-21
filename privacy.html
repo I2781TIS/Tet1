@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>מדיניות פרטיות – כיתה ט'1</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<style>
+  :root { --bg: #f1f5f9; --card: #fff; --ink: #0f172a; --muted: #475569; --line: #e2e8f0; --blue: #1d4ed8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); line-height: 1.7; }
+  header { background: linear-gradient(135deg, #0f172a, #172554); color: #fff; padding: 28px 16px 56px; text-align: center; }
+  header h1 { margin: 0 0 4px; font-size: 24px; font-weight: 900; }
+  header p { margin: 0; color: #cbd5e1; font-size: 14px; }
+  main { max-width: 760px; margin: -36px auto 40px; padding: 0 16px; }
+  section { background: var(--card); border-radius: 18px; padding: 18px 18px 8px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(15,23,42,.06); }
+  h2 { font-size: 18px; margin: 0 0 8px; }
+  p, li { font-size: 15px; color: #1e293b; }
+  ul { padding-right: 20px; margin-top: 4px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .btn { display: inline-block; border: 0; border-radius: 12px; padding: 10px 16px; font: 700 14px Arial, sans-serif; cursor: pointer; text-decoration: none; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-red { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>מדיניות פרטיות ותנאי שימוש</h1>
+  <p>מערכת זמנים, תפילות וחברותות – כיתה ט'1 · עודכן: דצמבר 2026</p>
+</header>
+<main>
+  <section>
+    <h2>1. מי אחראי על המידע</h2>
+    <p>המידע במערכת שייך למוסד החינוכי ולמחנך הכיתה, והם קובעים מי משתמש בו ולאיזו מטרה. מפתח המערכת מפעיל אותה עבורם ומשתמש במידע רק כדי להפעיל את השירות. פניות בנושא פרטיות (עיון, תיקון או מחיקה) מעבירים למחנך הכיתה.</p>
+  </section>
+
+  <section>
+    <h2>2. איזה מידע נשמר</h2>
+    <ul>
+      <li>שמות התלמידים בכיתה.</li>
+      <li>סימונים יומיים ושבועיים: תפילות, התנהגות בשיעור, חברותות, פנימייה, חברה, ונקודות.</li>
+      <li>תיקים אישיים (רק אצל המחנך): מידע חשוב, שיחות, יעדים ואירועים. המידע הזה <b>מוצפן במכשיר של המחנך לפני השליחה לשרת</b>, והשרת שומר רק טקסט מוצפן.</li>
+      <li>יומן אירועים של המחנך ותזכורות.</li>
+      <li>יומן פעולות לאבטחה: זמן, סוג פעולה, כתובת IP וסוג מכשיר.</li>
+    </ul>
+    <p>המערכת לא אוספת מספרי זהות, תמונות, הקלטות, מיקום או אנשי קשר, ולא משתמשת בבינה מלאכותית.</p>
+  </section>
+
+  <section>
+    <h2>3. מי רואה מה</h2>
+    <ul>
+      <li><b>מחנך:</b> כל נתוני הכיתה והתיקים האישיים. נכנס עם קוד חד־פעמי שנשלח למייל שלו.</li>
+      <li><b>מדריך / מנהל:</b> נתוני הכיתה, בלי התיקים האישיים.</li>
+      <li><b>תלמיד:</b> רק את הנתונים של עצמו, וטבלת 10 המצטיינים (שם ונקודות).</li>
+      <li><b>תלמיד אחראי</b> (שהמחנך מינה): מסמן תפילות והתנהגות בשיעור לכל הכיתה. כל סימון שלו נרשם ומוצג למחנך.</li>
+    </ul>
+    <p>המידע לא נמכר, לא משמש לפרסום ולא מועבר לאף גורם אחר.</p>
+  </section>
+
+  <section>
+    <h2>4. אבטחת המידע</h2>
+    <ul>
+      <li>כל התקשורת מוצפנת (HTTPS / TLS), והמידע נשמר מוצפן בשרת (AES-256).</li>
+      <li>הקודים נשמרים בשרת רק כ-hash מוצפן, ואי אפשר לשחזר אותם.</li>
+      <li>אחרי 30 דקות בלי פעילות, או 8 שעות מהכניסה, המשתמש מתנתק אוטומטית.</li>
+      <li>אחרי כמה ניסיונות שגויים, ניסיונות נוספים נחסמים.</li>
+      <li>כל כניסה ושינוי נרשמים ביומן שאי אפשר לערוך או למחוק.</li>
+      <li>המחנך יכול לנתק את כל המשתמשים מכל המכשירים בלחיצה אחת.</li>
+    </ul>
+    <p class="muted">המידע מאוחסן בשירות הענן Supabase. בכל חשד לדליפת מידע יש להודיע מיד למחנך הכיתה.</p>
+  </section>
+
+  <section>
+    <h2>5. מה נשמר בטלפון</h2>
+    <p>בטלפון נשמר רק אסימון כניסה זמני (לא הקוד עצמו), כדי שלא תצטרכו להיכנס שוב בכל רענון. האתר לא משתמש בעוגיות (Cookies) של פרסום או מעקב. אם הפעלתם התראות, הטלפון שומר גם את פרטי המינוי להתראות.</p>
+    <p>אפשר למחוק את כל נתוני האפליקציה מהמכשיר בכל רגע:</p>
+    <div class="actions">
+      <button type="button" class="btn btn-red" id="clear-btn">מחיקת נתוני האפליקציה מהמכשיר</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>6. כמה זמן המידע נשמר</h2>
+    <p>נתוני הכיתה נשמרים עד סוף שנת הלימודים, או עד שהמוסד מבקש למחוק אותם. יומני האבטחה נשמרים שנתיים ונמחקים אוטומטית. כשמסירים תלמיד, הקוד שלו מבוטל מיד.</p>
+  </section>
+
+  <section>
+    <h2>7. הזכויות שלכם</h2>
+    <p>לפי חוק הגנת הפרטיות, התשמ"א-1981, תלמיד או הורה רשאים לעיין במידע עליהם ולבקש לתקן או למחוק אותו. הבקשה מועברת למחנך הכיתה.</p>
+  </section>
+
+  <section>
+    <h2>8. תנאי שימוש</h2>
+    <ul>
+      <li>המערכת מיועדת לשימוש פנימי של הכיתה בלבד.</li>
+      <li>אסור להעביר קוד כניסה לאדם אחר.</li>
+      <li>אסור להעתיק, לצלם או להפיץ מידע על תלמידים אחרים.</li>
+      <li>דוחות ותדפיסים מסומנים: <b>"מכיל מידע אישי לפי חוק הגנת הפרטיות – המוסר שלא כדין עובר עבירה"</b>.</li>
+    </ul>
+  </section>
+
+  <div class="actions"><a class="btn btn-blue" href="./">חזרה לאפליקציה</a></div>
+</main>
+<script>
+  if (window.top !== window.self) { document.documentElement.innerHTML = ''; }
+  document.getElementById('clear-btn').addEventListener('click', async () => {
+    if (!confirm('למחוק מהמכשיר הזה את כל נתוני האפליקציה?')) return;
+    try {
+      if ('serviceWorker' in navigator) {
+        for (const r of await navigator.serviceWorker.getRegistrations()) {
+          try { const sub = r.pushManager && await r.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+          await r.unregister();
+        }
+      }
+    } catch (e) {}
+    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+    try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+    alert('הנתונים נמחקו מהמכשיר');
+    location.replace('./');
+  });
+</script>
+</body>
+</html>
