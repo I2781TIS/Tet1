@@ -94,6 +94,10 @@ create table if not exists public.tet1_auth_fails (
 create index if not exists tet1_auth_fails_at on public.tet1_auth_fails (at);
 alter table public.tet1_auth_fails enable row level security;
 revoke all on table public.tet1_auth_fails from public, anon, authenticated;
+-- סוג הניסיון: student / counselor / other. החסימה הכללית נפרדת לכל סוג,
+-- כך שמי שמנחש קודי תלמידים לא נועל בחוץ את המדריכים
+alter table public.tet1_auth_fails add column if not exists kind text not null default 'other';
+create index if not exists tet1_auth_fails_kind_at on public.tet1_auth_fails (kind, at);
 
 create or replace function public.tet1_client_ip()
 returns text language plpgsql stable as $$
@@ -107,28 +111,35 @@ begin
 end;
 $$;
 
--- עוצר אחרי 30 ניסיונות שגויים מאותה כתובת, או 1000 בסך הכל, ב-15 דקות
-create or replace function public.tet1_guard()
+-- עוצר אחרי 30 ניסיונות שגויים מאותה כתובת ב-15 דקות.
+-- בנוסף, תקרה כללית לכל סוג בנפרד: תלמידים 500, מדריכים 300, אחר 1000.
+-- הכניסה של הצוות במייל ובטביעת אצבע לא עוברת כאן ולא נחסמת.
+drop function if exists public.tet1_guard();
+drop function if exists public.tet1_note_fail();
+create or replace function public.tet1_guard(p_kind text default 'other')
 returns void language plpgsql security definer set search_path = public as $$
 declare v_ip text := public.tet1_client_ip();
+        k text := case when p_kind in ('student', 'counselor') then p_kind else 'other' end;
+        cap int := case k when 'student' then 500 when 'counselor' then 300 else 1000 end;
 begin
   if (select count(*) from public.tet1_auth_fails f where f.ip = v_ip and f.at > now() - interval '15 minutes') >= 30
-     or (select count(*) from public.tet1_auth_fails f where f.at > now() - interval '15 minutes') >= 1000 then
+     or (select count(*) from public.tet1_auth_fails f where f.kind = k and f.at > now() - interval '15 minutes') >= cap then
     raise exception 'too many attempts, try again later' using errcode = '42501';
   end if;
 end;
 $$;
 
-create or replace function public.tet1_note_fail()
+create or replace function public.tet1_note_fail(p_kind text default 'other')
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.tet1_auth_fails (ip) values (public.tet1_client_ip());
+  insert into public.tet1_auth_fails (ip, kind)
+  values (public.tet1_client_ip(), case when p_kind in ('student', 'counselor') then p_kind else 'other' end);
   delete from public.tet1_auth_fails where at < now() - interval '1 day';
 end;
 $$;
 revoke all on function public.tet1_client_ip() from public, anon, authenticated;
-revoke all on function public.tet1_guard() from public, anon, authenticated;
-revoke all on function public.tet1_note_fail() from public, anon, authenticated;
+revoke all on function public.tet1_guard(text) from public, anon, authenticated;
+revoke all on function public.tet1_note_fail(text) from public, anon, authenticated;
 
 
 -- מיזוג עמוק של JSON (כמו setDoc עם merge ב-Firebase)
@@ -298,7 +309,7 @@ returns jsonb language plpgsql security definer set search_path = public, extens
 declare c text := public.tet1_normalize_code(p_code);
         sid text; tok text; h json; cname text;
 begin
-  perform public.tet1_guard();
+  perform public.tet1_guard(p_kind);
   perform pg_sleep(0.3); -- מאט ניחושים
   if p_kind = 'counselor' then
     cname := public.tet1_counselor_for(c);
@@ -307,7 +318,7 @@ begin
     select student_id into sid from public.tet1_student_codes where code_hash = extensions.crypt(c, code_hash) limit 1;
   end if;
   if sid is null then
-    perform public.tet1_note_fail();
+    perform public.tet1_note_fail(p_kind);
     perform public.tet1_audit_add('לא מזוהה', 'login failed', coalesce(p_kind, ''));
     return null;
   end if;
@@ -526,7 +537,8 @@ begin
     raise exception 'invalid student';
   end if;
   loop
-    c := lpad((floor(random() * 900000) + 100000)::int::text, 6, '0');
+    -- מחולל מאובטח (לא random())
+    c := (100000 + (('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint % 900000))::text;
     exit when not exists (select 1 from public.tet1_student_codes where code_hash = extensions.crypt(c, code_hash));
   end loop;
   insert into public.tet1_student_codes (student_id, code_hash) values (p_student_id, extensions.crypt(c, extensions.gen_salt('bf')))
