@@ -954,8 +954,9 @@
             return { start, end, firstDate: start, rows: top };
         }
         let lbTimer = null;
+        // הטבלה מחושבת עכשיו בשרת אחרי כל סימון (tet1_publish_leaderboard). המכשיר לא מפרסם יותר.
         function scheduleLeaderboardPublish() {
-            if (state.role !== 'teacher' && state.role !== 'counselor') return;
+            return;
             clearTimeout(lbTimer);
             lbTimer = setTimeout(() => {
                 if ((state.role !== 'teacher' && state.role !== 'counselor') || !STUDENTS.length) return;

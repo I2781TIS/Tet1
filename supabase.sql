@@ -1297,3 +1297,94 @@ begin
     $job$);
   end if;
 end $$;
+
+-- ===== טבלת 10 המצטיינים מחושבת בשרת אחרי כל סימון =====
+-- (בעבר חושבה רק במכשיר של המחנך / המדריך, ולכן נתקעה כשרק תלמידים אחראים סימנו)
+-- אותה נוסחה בדיוק כמו calculatePointsForRange באפליקציה.
+create or replace function public.tet1_rec(p_col text, p_day date, p_sid text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when jsonb_typeof(data->'students'->p_sid) = 'object' then data->'students'->p_sid else '{}'::jsonb end
+  from public.tet1_docs where col = p_col and id = to_char(p_day, 'YYYY-MM-DD')
+$$;
+
+create or replace function public.tet1_points(p_sid text, p_start date, p_end date)
+returns numeric language plpgsql stable security definer set search_path = public as $$
+declare d date := p_start; pts numeric := 0; rec jsonb; ch jsonb; sundays date[] := '{}'; s date; v text; ns int; exc boolean; b jsonb;
+begin
+  while d <= p_end loop
+    if extract(dow from d) not in (5, 6) then
+      rec := coalesce(public.tet1_rec('daily_records', d, p_sid), '{}');
+      if rec->>'shacharit' = 'yes' then pts := pts + 1; end if;
+      if rec->>'phoneMorning' = 'yes' then pts := pts + 1; elsif rec->>'phoneMorning' = 'no' then pts := pts - 5; end if;
+      pts := pts + case rec->>'lessons' when 'good' then 1 when '1' then 1 when '2' then 2 when '3' then 3 when 'disturbance' then -0.5 else 0 end;
+      b := rec->'bonus';
+      if jsonb_typeof(b) = 'number' then pts := pts + (b #>> '{}')::numeric;
+      elsif jsonb_typeof(b) = 'string' and btrim(b #>> '{}') ~ '^-?[0-9]+(\.[0-9]+)?$' then pts := pts + btrim(b #>> '{}')::numeric;
+      end if;
+      if rec->>'mincha' = 'yes' then pts := pts + 1; end if;
+      if rec->>'phoneNight' = 'yes' then pts := pts + 1; end if;
+      ch := coalesce(public.tet1_rec('chavruta_records', d, p_sid), '{}');
+      if ch->>'dvarTorah' = 'yes' then pts := pts + 1; end if;
+      s := d - extract(dow from d)::int;
+      if not (s = any(sundays)) then sundays := sundays || s; end if;
+    end if;
+    d := d + 1;
+  end loop;
+  foreach s in array sundays loop
+    select data->'students'->>p_sid into v from public.tet1_docs where col = 'weekly_dorm' and id = to_char(s, 'YYYY-MM-DD');
+    if v in ('medium', 'good', 'excellent') then pts := pts + 1; end if;
+    v := null;
+    select data->'students'->>p_sid into v from public.tet1_docs where col = 'weekly_friends' and id = to_char(s, 'YYYY-MM-DD');
+    if v = 'positive' then pts := pts + 1; elsif v = 'negative' then pts := pts - 1; end if;
+    v := null;
+    select count(*) filter (where coalesce(public.tet1_rec('daily_records', s + i, p_sid), '{}')->>'phoneNight' = 'yes'),
+           bool_or(coalesce(public.tet1_rec('chavruta_records', s + i, p_sid), '{}')->>'quality' = 'excellent')
+      into ns, exc from generate_series(0, 4) i;
+    if ns = 5 then pts := pts + 1; end if;
+    if exc then pts := pts + 1; end if;
+  end loop;
+  return greatest(0, round(pts, 1));
+end;
+$$;
+
+create or replace function public.tet1_publish_leaderboard()
+returns void language plpgsql security definer set search_path = public as $$
+declare st date; en date; lb jsonb;
+begin
+  select min(id)::date into st from public.tet1_docs
+  where col in ('daily_records', 'chavruta_records', 'weekly_dorm', 'weekly_friends') and id ~ '^\d{4}-\d{2}-\d{2}$';
+  if st is null then return; end if;
+  en := st + 25;
+  with r as (
+    select s.key as sid, public.tet1_points(s.key, st, en) as pts
+    from public.tet1_docs d, jsonb_each(d.data->'students') s
+    where d.col = 'class_meta' and d.id = 'roster' and coalesce(s.value->>'name', '') <> ''
+      and coalesce((s.value->>'removed')::boolean, false) = false
+  ), ranked as (
+    select sid, pts, rank() over (order by pts desc) as place from r where pts > 0
+  )
+  select jsonb_build_object('start', to_char(st, 'YYYY-MM-DD'), 'end', to_char(en, 'YYYY-MM-DD'), 'firstDate', to_char(st, 'YYYY-MM-DD'),
+         'rows', coalesce(jsonb_agg(jsonb_build_object('id', sid, 'pts', pts) order by pts desc, sid), '[]'::jsonb))
+    into lb from ranked where place <= 10;
+  insert into public.tet1_docs (col, id, data, updated_at) values ('class_meta', 'leaderboard', lb, now())
+  on conflict (col, id) do update set data = excluded.data, updated_at = now()
+  where public.tet1_docs.data is distinct from excluded.data;
+end;
+$$;
+
+create or replace function public.tet1_leaderboard_trigger()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform public.tet1_publish_leaderboard();
+  return null;
+end;
+$$;
+drop trigger if exists tet1_leaderboard_refresh on public.tet1_docs;
+create trigger tet1_leaderboard_refresh after insert or update on public.tet1_docs
+  for each row when (new.col in ('daily_records', 'chavruta_records', 'weekly_dorm', 'weekly_friends', 'class_meta') and new.id <> 'leaderboard')
+  execute function public.tet1_leaderboard_trigger();
+revoke all on function public.tet1_rec(text, date, text) from public, anon, authenticated;
+revoke all on function public.tet1_points(text, date, date) from public, anon, authenticated;
+revoke all on function public.tet1_publish_leaderboard() from public, anon, authenticated;
+revoke all on function public.tet1_leaderboard_trigger() from public, anon, authenticated;
+select public.tet1_publish_leaderboard();
